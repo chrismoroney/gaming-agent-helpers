@@ -1,0 +1,32 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "gaming-agent-helpers"
+version = "0.1.0"
+description = "Post-match coaching agents for team games"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.optional-dependencies]
+deadlock = ["boon-deadlock>=0.21,<0.22"]
+llm = ["anthropic>=2,<3"]
+dev = ["pytest>=8", "ruff>=0.6", "polars>=1"]
+
+[project.scripts]
+tgc = "team_game_coach.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/team_game_coach"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+src = ["src"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]

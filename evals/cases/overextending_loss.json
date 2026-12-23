@@ -1,0 +1,23 @@
+{
+  "description": "Hand-written example: repeated solo deaths, one of which costs a walker",
+  "match": {
+    "game": "deadlock",
+    "match_id": "eval-overextending",
+    "duration_s": 1800,
+    "won": false,
+    "player": {"id": "1", "name": "tester", "character": "Haze"},
+    "deaths": [
+      {"t": 400, "killer": "Infernus", "unspent": 300, "allies_near": 1, "enemies_near": 1},
+      {"t": 900, "killer": "Infernus", "unspent": 2400, "allies_near": 0, "enemies_near": 3},
+      {"t": 990, "killer": "Infernus", "unspent": 500, "allies_near": 0, "enemies_near": 2}
+    ],
+    "objectives_lost": [{"t": 1025, "kind": "walker"}]
+  },
+  "expected": {
+    "isolated_death": 2,
+    "unspent_death": 1,
+    "repeat_death": 1,
+    "death_before_objective": 1
+  },
+  "expected_focus": "isolated_death"
+}

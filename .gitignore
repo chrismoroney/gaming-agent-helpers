@@ -1,0 +1,18 @@
+# Secrets
+.env
+
+# Replays, recordings and personal history
+*.dem
+*.dem.bz2
+*.mp4
+*.mkv
+*.db
+data/
+
+# Python
+.venv/
+__pycache__/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+dist/

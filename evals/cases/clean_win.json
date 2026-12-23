@@ -1,0 +1,17 @@
+{
+  "description": "Hand-written example: spread-out deaths with the team nearby should not be flagged",
+  "match": {
+    "game": "deadlock",
+    "match_id": "eval-clean",
+    "duration_s": 2000,
+    "won": true,
+    "player": {"id": "1", "name": "tester", "character": "Haze"},
+    "deaths": [
+      {"t": 600, "killer": "Infernus", "unspent": 200, "allies_near": 2, "enemies_near": 3},
+      {"t": 1400, "killer": "Infernus", "unspent": 900, "allies_near": 1, "enemies_near": 2}
+    ],
+    "objectives_lost": [{"t": 1300, "kind": "walker"}]
+  },
+  "expected": {},
+  "expected_focus": null
+}

@@ -1,0 +1,32 @@
+# Architecture
+
+```text
+replay -> adapter -> Match -> analysis (plain code) -> agent -> report
+                                                        |  \
+                                                     memory  LLM (optional)
+```
+
+- **`adapters/`** turn one game's data into `core.models.Match`. Nothing else knows about file formats.
+- **`core/analysis.py`** finds patterns with plain code. The LLM explains findings and never creates them.
+- **`core/memory.py`** keeps reviewed matches and one focus goal per game.
+- **`agents/`** can use `core` and `adapters`, but not each other. A test enforces this.
+
+`None` in a `Match` means the source didn't record a value. Rules skip it, and a goal is not marked
+as met when the data to check it is missing.
+
+## Add a rule
+
+1. Add its title, advice and weight to `RULES`, and its check to `analyze`.
+2. If it needs optional data, add it to `measurable`.
+3. Add a case to `evals/cases` with the counts you expect.
+
+## Data access by game
+
+Checked December 2026. Read the current policy before building an adapter.
+
+| Game | Source | Notes |
+|---|---|---|
+| Deadlock | Local replays through [Boon](https://github.com/pnxenopoulos/boon) | Community parser, not an official Valve tool |
+| League of Legends | [Riot API](https://support-developer.riotgames.com/hc/en-us/articles/22698698001939-League-of-Legends) | Personal keys exist. No enemy cooldown tracking |
+| Valorant | Your own recordings or notes | [Riot](https://developer.riotgames.com/docs/valorant) offers no personal keys and doesn't approve personal-use apps |
+| Overwatch | Your own recordings or notes | No official stats API found |
