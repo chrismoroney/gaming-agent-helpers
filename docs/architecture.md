@@ -14,6 +14,18 @@ replay -> adapter -> Match -> analysis (plain code) -> agent -> report
 `None` in a `Match` means the source didn't record a value. Rules skip it, and a goal is not marked
 as met when the data to check it is missing.
 
+## Patch notes
+
+`adapters/patch_notes.py` downloads the official pages and `core/patches.py` turns them into lines
+that keep their headings (`Champions > Lee Sin > Q > Cooldown: ...`). It reads headings and lists
+rather than CSS classes, so small site redesigns shouldn't break it.
+
+| Game | Source |
+|---|---|
+| League, Valorant | Newest links on the official patch notes page |
+| Overwatch | Official patch notes page, split by dated heading |
+| Deadlock | Steam news feed, skipping event posts |
+
 ## Add a rule
 
 1. Add its title, advice and weight to `RULES`, and its check to `analyze`.

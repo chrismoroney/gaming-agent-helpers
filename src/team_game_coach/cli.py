@@ -7,7 +7,7 @@ import json
 import os
 import sys
 
-from .adapters import AdapterError, deadlock
+from .adapters import AdapterError, deadlock, patch_notes
 from .agents import draft_coach, matchup_tutor, patch_impact, post_match_coach, vod_review
 from .core.llm import ClaudeLLM
 from .core.memory import Memory
@@ -38,6 +38,10 @@ def main(argv: list[str] | None = None) -> int:
         memory = Memory(args.db)
         if args.command == "history":
             _print_history(memory)
+        elif args.command == "roster":
+            _roster(memory, args)
+        elif args.command == "patch":
+            return _patch(memory, args)
         else:
             llm = ClaudeLLM() if args.llm else None
             print(post_match_coach.review(deadlock.load(args.replay, args.player), memory, llm))
@@ -48,6 +52,38 @@ def main(argv: list[str] | None = None) -> int:
         if memory:
             memory.close()
     return 0
+
+
+def _patch(memory: Memory, args: argparse.Namespace) -> int:
+    llm = ClaudeLLM() if args.llm else None
+    failed = False
+    for game in patch_notes.GAMES if args.game == "all" else [args.game]:
+        try:
+            characters = args.character or memory.characters(game)
+            for patch in patch_notes.latest(game, args.last):
+                print(patch_impact.brief(patch, characters, llm), end="\n\n")
+            if not characters:
+                print(f'Tip: tgc roster add {game} "Name" shows your characters first.\n')
+        except AdapterError as error:  # one site being down shouldn't hide the others
+            print(f"Error: {game}: {error}", file=sys.stderr)
+            failed = True
+    return int(failed)
+
+
+def _roster(memory: Memory, args: argparse.Namespace) -> None:
+    if args.action == "add":
+        memory.add_characters(args.game, args.names)
+    elif args.action == "remove":
+        memory.remove_characters(args.game, args.names)
+    for game in [args.game] if args.action != "list" else patch_notes.GAMES:
+        print(f"{game}: {', '.join(memory.characters(game)) or '-'}")
+
+
+def _positive(value: str) -> int:
+    number = int(value)
+    if number < 1:
+        raise argparse.ArgumentTypeError("must be 1 or more")
+    return number
 
 
 def _print_history(memory: Memory) -> None:
@@ -69,6 +105,20 @@ def _parser() -> argparse.ArgumentParser:
     coach.add_argument("replay", help="path to a .dem file")
     coach.add_argument("--player", required=True, help="your Steam ID or exact in-game name")
     coach.add_argument("--llm", action="store_true", help="add notes written by Claude")
+
+    patch = commands.add_parser("patch", help="show what the latest patch changes")
+    patch.add_argument("game", choices=[*patch_notes.GAMES, "all"])
+    patch.add_argument("--last", type=_positive, default=1, help="how many patches (default 1)")
+    patch.add_argument("--character", action="append", help="use instead of your saved roster")
+    patch.add_argument("--llm", action="store_true", help="have Claude write the summary")
+
+    roster = commands.add_parser("roster", help="save the characters you play")
+    actions = roster.add_subparsers(dest="action", required=True)
+    actions.add_parser("list")
+    for action in ("add", "remove"):
+        command = actions.add_parser(action)
+        command.add_argument("game", choices=patch_notes.GAMES)
+        command.add_argument("names", nargs="+", metavar="character")
 
     commands.add_parser("history", help="list reviewed matches")
     commands.add_parser("agents", help="list the agents and their status")

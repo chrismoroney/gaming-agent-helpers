@@ -6,10 +6,10 @@ overlays, and no reading game memory.
 | Agent | Status | What it does |
 |---|---|---|
 | Post-match coach | Working (Deadlock) | Finds recurring mistakes and sets one goal for the next match |
+| Patch impact | Working (League, Valorant, Overwatch, Deadlock) | Shows what a patch changes, starting with your characters |
 | VOD review | Planned | Finds moments to rewatch in your own recordings |
 | Draft coach | Planned | Drills hero pool, synergies and win conditions between games |
 | Matchup tutor | Planned | Quizzes you on abilities and your hardest matchups |
-| Patch impact | Planned | Explains what a patch changes for your characters |
 
 ## Set up
 
@@ -21,6 +21,19 @@ python -m venv .venv
 # macOS or Linux:     source .venv/bin/activate
 pip install -e ".[deadlock,dev]"
 ```
+
+## Read the latest patch
+
+```bash
+tgc roster add league "Lee Sin" "Nunu & Willump"
+tgc patch league
+tgc patch deadlock --last 3
+tgc patch all
+```
+
+This downloads the official notes and shows the changes to your characters, then an outline of the
+rest. It needs no API key. With `--llm`, Claude writes the summary instead, including whether each
+change is a buff or a nerf. That sends the public notes and your character list.
 
 ## Review a match
 
@@ -37,7 +50,8 @@ one before. History is stored in `~/.team-game-coach/history.db`. Set `TGC_DB` t
 
 ### Notes from Claude (optional)
 
-The findings come from ordinary code and need no API key. To add coaching notes written by Claude:
+The findings come from ordinary code and need no API key. To add coaching
+notes written by Claude:
 
 ```bash
 pip install -e ".[llm]"
@@ -50,6 +64,7 @@ names or Steam IDs. API usage is billed to your key.
 
 ## Known limits
 
+- The patch reader depends on each site's headings and lists. If a site changes, it may need a fix.
 - The Deadlock adapter has not been checked against a real replay yet. Its tests use hand-written
   rows that follow the parser's documented columns.
 - The thresholds in `core/analysis.py` are starting guesses, not benchmarks. A flagged death is

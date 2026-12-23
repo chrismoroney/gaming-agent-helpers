@@ -26,6 +26,11 @@ CREATE TABLE IF NOT EXISTS goals (
     target INTEGER NOT NULL,
     PRIMARY KEY (game, player_id)
 );
+CREATE TABLE IF NOT EXISTS roster (
+    game TEXT NOT NULL,
+    character TEXT NOT NULL COLLATE NOCASE,
+    PRIMARY KEY (game, character)
+);
 """
 
 
@@ -98,3 +103,21 @@ class Memory:
             "SELECT game, match_id, character, won, counts FROM matches ORDER BY seq DESC LIMIT ?",
             (limit,),
         ).fetchall()
+
+    def add_characters(self, game: str, names: list[str]) -> None:
+        with self._db:
+            self._db.executemany(
+                "INSERT OR IGNORE INTO roster VALUES (?,?)", [(game, name) for name in names]
+            )
+
+    def remove_characters(self, game: str, names: list[str]) -> None:
+        with self._db:
+            self._db.executemany(
+                "DELETE FROM roster WHERE game=? AND character=?", [(game, name) for name in names]
+            )
+
+    def characters(self, game: str) -> list[str]:
+        rows = self._db.execute(
+            "SELECT character FROM roster WHERE game=? ORDER BY character", (game,)
+        )
+        return [row["character"] for row in rows]
