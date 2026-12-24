@@ -3,9 +3,13 @@
 from __future__ import annotations
 
 import math
+import os
+import ssl
 from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import Any
+
+import certifi
 
 from ..core.models import Death, Match, ObjectiveLoss, Player
 from . import AdapterError
@@ -43,6 +47,7 @@ def load(path: str | Path, player: str) -> Match:
     else:
         to_seconds = demo.tick_to_match_seconds
 
+    _use_certificates()
     try:
         heroes = boon.hero_names()
     except boon.data.DataError:
@@ -69,6 +74,13 @@ def load(path: str | Path, player: str) -> Match:
         heroes=heroes,
         notes=notes,
     )
+
+
+def _use_certificates() -> None:
+    """Python from python.org on macOS has no certificates, so Boon's downloads would fail."""
+    paths = ssl.get_default_verify_paths()
+    if not paths.cafile and not paths.capath:
+        os.environ["SSL_CERT_FILE"] = certifi.where()
 
 
 def build_match(
