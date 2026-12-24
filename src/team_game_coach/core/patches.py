@@ -44,12 +44,13 @@ def mentions(name: str, text: str, *, in_sentence: bool = False) -> bool:
 def _words(text: str) -> list[str]:
     text = unicodedata.normalize("NFKD", text)
     text = "".join(c for c in text if not unicodedata.combining(c))
+    text = re.sub(r"['’][sS]\b", "", text)  # Omen's -> Omen
     text = re.sub(r"['’.]", "", text)  # Kai'Sa -> KaiSa, D.Va -> DVa
     return re.findall(r"[^\W_]+", text)
 
 
 LevelOf = Callable[[int, str], float]
-SKIP = {"script", "style", "noscript", "svg", "template", "nav", "footer", "button"}
+SKIP = {"script", "style", "noscript", "svg", "template", "nav", "footer", "button", "blz-button"}
 BLOCKS = {"p", "div", "section", "article", "blockquote", "table", "tr", "td", "th", "header"}
 HEADINGS = {f"h{n}": n for n in range(1, 7)}
 MAX_LABEL = 60

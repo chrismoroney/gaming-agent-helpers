@@ -7,6 +7,8 @@ import sqlite3
 from dataclasses import dataclass
 from pathlib import Path
 
+DEFAULT_DB = "~/.team-game-coach/history.db"
+
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS matches (
     seq INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -100,7 +102,8 @@ class Memory:
 
     def history(self, limit: int = 20) -> list[sqlite3.Row]:
         return self._db.execute(
-            "SELECT game, match_id, character, won, counts FROM matches ORDER BY seq DESC LIMIT ?",
+            "SELECT game, match_id, character, won, counts, report"
+            " FROM matches ORDER BY seq DESC LIMIT ?",
             (limit,),
         ).fetchall()
 

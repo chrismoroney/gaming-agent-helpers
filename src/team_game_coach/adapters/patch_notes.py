@@ -84,6 +84,9 @@ def _overwatch(count: int, get: Get) -> list[Patch]:
 
     grouped: dict[str, list[Line]] = {}
     for line in read_html(get(OVERWATCH), level_of):
+        # The next patch's date sits above its title, so it would land in this patch.
+        if re.fullmatch(r"[A-Z][a-z]+ \d{1,2}, 20\d\d", line.text):
+            continue
         for index, part in enumerate(line.path):
             if re.search(r"\b20\d\d\b", part):  # each patch title carries its date
                 grouped.setdefault(part, []).append(Line(line.path[index + 1 :], line.text))

@@ -10,7 +10,7 @@ import sys
 from .adapters import AdapterError, deadlock, patch_notes
 from .agents import draft_coach, matchup_tutor, patch_impact, post_match_coach, vod_review
 from .core.llm import ClaudeLLM
-from .core.memory import Memory
+from .core.memory import DEFAULT_DB, Memory
 
 AGENTS = {
     "post-match-coach": post_match_coach,
@@ -19,7 +19,6 @@ AGENTS = {
     "matchup-tutor": matchup_tutor,
     "patch-impact": patch_impact,
 }
-DEFAULT_DB = "~/.team-game-coach/history.db"
 
 
 def main(argv: list[str] | None = None) -> int:

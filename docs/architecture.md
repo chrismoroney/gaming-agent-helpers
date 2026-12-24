@@ -14,6 +14,12 @@ replay -> adapter -> Match -> analysis (plain code) -> agent -> report
 `None` in a `Match` means the source didn't record a value. Rules skip it, and a goal is not marked
 as met when the data to check it is missing.
 
+## MCP server
+
+`mcp_server.py` is a second front end beside `cli.py`, using the same agents and database. Its tools
+return facts and leave the explaining to the Claude session that calls them, so it never uses
+`core/llm.py`. Expected failures raise `ToolError`, which passes the message to Claude.
+
 ## Patch notes
 
 `adapters/patch_notes.py` downloads the official pages and `core/patches.py` turns them into lines

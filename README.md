@@ -35,6 +35,29 @@ This downloads the official notes and shows the changes to your characters, then
 rest. It needs no API key. With `--llm`, Claude writes the summary instead, including whether each
 change is a buff or a nerf. That sends the public notes and your character list.
 
+## Ask Claude Code
+
+The repo includes an MCP server, so Claude Code can use your roster, patch notes and match history
+as tools. It needs no API key of its own.
+
+```bash
+pip install -e ".[mcp]"
+```
+
+Open this folder in Claude Code, approve the `gaming-coach` server from [.mcp.json](.mcp.json), and
+ask things like "what changed for my junglers?" On Windows, change the command in that file to
+`.venv/Scripts/python.exe`.
+
+| Tool | What it does |
+|---|---|
+| `get_roster` | Lists your saved characters |
+| `update_roster` | Adds or removes characters |
+| `get_patch_notes` | Shows changes to your characters, or one section in full |
+| `get_match_history` | Lists reviewed matches, with full reports if asked |
+
+What these tools return becomes part of your Claude conversation. Match history leaves out player
+names and Steam IDs.
+
 ## Review a match
 
 Use an uncompressed Deadlock `.dem` replay, and your Steam ID or exact in-game name:
