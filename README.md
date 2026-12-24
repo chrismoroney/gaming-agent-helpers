@@ -8,7 +8,7 @@ overlays, and no reading game memory.
 | Post-match coach | Working (Deadlock) | Finds recurring mistakes and sets one goal for the next match |
 | Patch impact | Working (League, Valorant, Overwatch, Deadlock) | Shows what a patch changes, starting with your characters |
 | VOD review | Planned | Finds moments to rewatch in your own recordings |
-| Draft coach | Planned | Drills hero pool, synergies and win conditions between games |
+| Draft coach | Working (League jungle) | Suggests new junglers that suit how you like to play |
 | Matchup tutor | Planned | Quizzes you on abilities and your hardest matchups |
 
 ## Set up
@@ -25,7 +25,7 @@ pip install -e ".[deadlock,dev]"
 ## Read the latest patch
 
 ```bash
-tgc roster add league "Lee Sin" "Nunu & Willump"
+tgc roster add league "Lee Sin" "Nunu & Willump" --role jungle
 tgc patch league
 tgc patch deadlock --last 3
 tgc patch all
@@ -34,6 +34,26 @@ tgc patch all
 This downloads the official notes and shows the changes to your characters, then an outline of the
 rest. It needs no API key. With `--llm`, Claude writes the summary instead, including whether each
 change is a buff or a nerf. That sends the public notes and your character list.
+
+Roles are optional. To set or change one, add the character again with `--role`:
+
+| Game | Roles |
+|---|---|
+| League | top, jungle, mid, bottom, support |
+| Valorant | duelist, initiator, controller, sentinel |
+| Overwatch | tank, damage, support |
+| Deadlock | assassin, brawler, healer, marksman, mystic |
+
+## Find a new jungler
+
+```bash
+tgc style league                       # four quick questions
+tgc pick league                        # three champions you don't play yet
+tgc pick league --team Jinx Lulu Ornn  # practise drafting around allies
+```
+
+Style fit, your results and draft fit are scored separately, using plain code. Champions on your
+roster are left out.
 
 ## Ask Claude Code
 
@@ -50,9 +70,11 @@ ask things like "what changed for my junglers?" On Windows, change the command i
 
 | Tool | What it does |
 |---|---|
-| `get_roster` | Lists your saved characters |
-| `update_roster` | Adds or removes characters |
+| `get_roster` | Lists your saved characters and their roles |
+| `update_roster` | Adds or removes characters, and sets their roles |
 | `get_patch_notes` | Shows changes to your characters, or one section in full |
+| `set_league_style` | Saves your play style quiz answers |
+| `suggest_junglers` | Suggests three new junglers, with reasons |
 | `get_match_history` | Lists reviewed matches, with full reports if asked |
 
 What these tools return becomes part of your Claude conversation. Match history leaves out player
@@ -92,6 +114,9 @@ names or Steam IDs. API usage is billed to your key.
   rows that follow the parser's documented columns.
 - The thresholds in `core/analysis.py` are starting guesses, not benchmarks. A flagged death is
   something to rewatch, not proof of a mistake.
+- Champion picks show how a jungler plays, not how strong it is this patch. Only 15 have a source
+  for whether they gank or farm, and some of those guides are from 2024. The rest score neutral.
+- Your results stay empty for League until match import exists.
 - Only standard 6v6 Deadlock matches are supported.
 
 ## Develop

@@ -51,6 +51,15 @@ def test_roster_is_shared_with_the_patch_tool(db):
     assert "Champions › Q › Cooldown: 10 ⇒ 8" in text(call("get_patch_notes", game="league"))
 
 
+def test_roles(db):
+    added = call("update_roster", game="overwatch", add=["Ana"], role="support")
+    assert added.structured_content == {"Ana": "support"}
+    assert call("get_roster").structured_content["overwatch"] == {"Ana": "support"}
+    wrong = call("update_roster", game="overwatch", add=["Ana"], role="jungle")
+    assert wrong.is_error and "tank" in text(wrong)
+    assert call("update_roster", game="overwatch", role="tank").is_error
+
+
 def test_section_returns_only_that_heading(db):
     items = text(call("get_patch_notes", game="league", section="items"))
     assert "Items › Big Sword › Cost: 1 ⇒ 2" in items and "Cooldown" not in items
@@ -88,3 +97,12 @@ def test_errors_reach_the_model(db, monkeypatch):
     assert result.is_error and "site down" in text(result)
     assert call("get_patch_notes", game="chess").is_error
     assert call("update_roster", game="league", add=[" "]).is_error
+
+
+def test_jungler_suggestions(db):
+    result = call("suggest_junglers")
+    assert result.is_error and "style" in text(result)
+    assert call("set_league_style", ganks=0, skirmishes=0, engage=0, easy=0).is_error
+    assert call("set_league_style", ganks=9, skirmishes=0, engage=0, easy=0).is_error
+    assert not call("set_league_style", ganks=3, skirmishes=2, engage=0, easy=0).is_error
+    assert text(call("suggest_junglers")).count("\n## ") == 3

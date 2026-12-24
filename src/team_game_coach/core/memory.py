@@ -7,6 +7,8 @@ import sqlite3
 from dataclasses import dataclass
 from pathlib import Path
 
+from . import roles
+
 DEFAULT_DB = "~/.team-game-coach/history.db"
 
 SCHEMA = """
@@ -31,7 +33,14 @@ CREATE TABLE IF NOT EXISTS goals (
 CREATE TABLE IF NOT EXISTS roster (
     game TEXT NOT NULL,
     character TEXT NOT NULL COLLATE NOCASE,
+    role TEXT,
     PRIMARY KEY (game, character)
+);
+CREATE TABLE IF NOT EXISTS style (
+    game TEXT NOT NULL,
+    trait TEXT NOT NULL,
+    weight INTEGER NOT NULL,
+    PRIMARY KEY (game, trait)
 );
 """
 
@@ -50,6 +59,14 @@ class Memory:
         self._db = sqlite3.connect(path)
         self._db.row_factory = sqlite3.Row
         self._db.executescript(SCHEMA)
+        self._upgrade()
+
+    def _upgrade(self) -> None:
+        """Add columns that databases from earlier versions don't have."""
+        columns = {row["name"] for row in self._db.execute("PRAGMA table_info(roster)")}
+        if "role" not in columns:
+            with self._db:
+                self._db.execute("ALTER TABLE roster ADD COLUMN role TEXT")
 
     def close(self) -> None:
         self._db.close()
@@ -107,10 +124,36 @@ class Memory:
             (limit,),
         ).fetchall()
 
-    def add_characters(self, game: str, names: list[str]) -> None:
+    def records(self, game: str) -> dict[str, tuple[int, int]]:
+        """Wins and games per character, leaving out matches with no known result."""
+        rows = self._db.execute(
+            "SELECT character, SUM(won) AS wins, COUNT(won) AS games FROM matches"
+            " WHERE game=? AND won IS NOT NULL GROUP BY character",
+            (game,),
+        )
+        return {row["character"]: (row["wins"], row["games"]) for row in rows}
+
+    def set_style(self, game: str, weights: dict[str, int]) -> None:
+        with self._db:
+            self._db.execute("DELETE FROM style WHERE game=?", (game,))
+            self._db.executemany(
+                "INSERT INTO style VALUES (?,?,?)", [(game, t, w) for t, w in weights.items()]
+            )
+
+    def style(self, game: str) -> dict[str, int]:
+        rows = self._db.execute("SELECT trait, weight FROM style WHERE game=?", (game,))
+        return {row["trait"]: row["weight"] for row in rows}
+
+    def add_characters(self, game: str, names: list[str], role: str | None = None) -> None:
+        """Save characters. With a role, also set it on any that are already saved."""
+        if role is not None:
+            role = roles.parse(game, role)
         with self._db:
             self._db.executemany(
-                "INSERT OR IGNORE INTO roster VALUES (?,?)", [(game, name) for name in names]
+                "INSERT INTO roster (game, character, role) VALUES (?,?,?)"
+                " ON CONFLICT (game, character) DO UPDATE"
+                " SET role=excluded.role WHERE excluded.role IS NOT NULL",
+                [(game, name, role) for name in names],
             )
 
     def remove_characters(self, game: str, names: list[str]) -> None:
@@ -120,7 +163,11 @@ class Memory:
             )
 
     def characters(self, game: str) -> list[str]:
+        return list(self.roster(game))
+
+    def roster(self, game: str) -> dict[str, str | None]:
+        """Each saved character and its role, or None if no role was given."""
         rows = self._db.execute(
-            "SELECT character FROM roster WHERE game=? ORDER BY character", (game,)
+            "SELECT character, role FROM roster WHERE game=? ORDER BY character", (game,)
         )
-        return [row["character"] for row in rows]
+        return {row["character"]: row["role"] for row in rows}
