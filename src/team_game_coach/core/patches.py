@@ -13,6 +13,7 @@ from html.parser import HTMLParser
 class Line:
     path: tuple[str, ...]  # headings and parent bullets, outermost first
     text: str
+    italic: bool = False  # the whole line is in italics
 
 
 @dataclass(frozen=True)
@@ -64,6 +65,10 @@ def read_html(html: str, level_of: LevelOf = lambda level, text: level) -> list[
     return reader.lines
 
 
+class _Italic(str):
+    """Text that was inside <em> or <i>."""
+
+
 class _Reader(HTMLParser):
     """Relies on headings and lists only, so changes to CSS class names don't matter."""
 
@@ -80,14 +85,18 @@ class _Reader(HTMLParser):
         self._items: list[tuple[int, list[str]]] = []  # open bullets: (list depth, text)
         self._text: list[str] = []  # text outside any bullet
         self._last_was_text = False
+        self._italics = 0  # open <em> and <i> tags
 
     def handle_starttag(self, tag, attrs):
         if self._skip:
             self._skip_depth += tag == self._skip
         elif tag in SKIP:
             self._skip, self._skip_depth = tag, 1
+        elif tag in ("em", "i"):
+            self._italics += 1
         elif tag in HEADINGS:
             self._flush_text()
+            self._italics = 0  # so an unclosed tag can't spread
             self._heading, self._heading_text = HEADINGS[tag], []
         elif tag in ("ul", "ol"):
             self._open_list()
@@ -103,6 +112,8 @@ class _Reader(HTMLParser):
             self._skip_depth -= tag == self._skip
             if self._skip_depth == 0:
                 self._skip = None
+        elif tag in ("em", "i"):
+            self._italics = max(0, self._italics - 1)
         elif tag in HEADINGS and self._heading:
             self._close_heading()
         elif tag in ("ul", "ol") and self._labels:
@@ -117,6 +128,8 @@ class _Reader(HTMLParser):
     def handle_data(self, data):
         if self._skip:
             return
+        if self._italics:
+            data = _Italic(data)
         if self._heading:
             self._heading_text.append(data)
         elif self._items:
@@ -153,7 +166,7 @@ class _Reader(HTMLParser):
 
     def _close_item(self):
         _, parts = self._items.pop()
-        self._add(_clean(parts))
+        self._add(_clean(parts), _all_italic(parts))
         self._last_was_text = False
 
     def _close_heading(self):
@@ -167,21 +180,25 @@ class _Reader(HTMLParser):
         self._last_was_text = False
 
     def _flush_text(self):
-        text = _clean(self._text)
+        text, italic = _clean(self._text), _all_italic(self._text)
         self._text = []
         if not text:
             return
         if section := re.fullmatch(r"\[\s*(.+?)\s*\]", text):  # Deadlock: "[ General ]"
             self._open_heading(3, section[1])
             return
-        self._add(text)
+        self._add(text, italic)
         self._last_was_text = True
 
-    def _add(self, text: str):
+    def _add(self, text: str, italic: bool):
         text = re.sub(r"^[-–•*]\s+", "", text)
         if text:
             path = [h[1] for h in self._headings] + [label for label in self._labels if label]
-            self.lines.append(Line(tuple(path), text))
+            self.lines.append(Line(tuple(path), text, italic))
+
+
+def _all_italic(parts: list[str]) -> bool:
+    return all(isinstance(part, _Italic) for part in parts if part.strip())
 
 
 def _clean(parts: list[str]) -> str:

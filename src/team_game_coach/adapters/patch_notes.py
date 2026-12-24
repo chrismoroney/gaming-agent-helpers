@@ -8,6 +8,7 @@ import urllib.error
 import urllib.request
 import xml.etree.ElementTree as ET
 from collections.abc import Callable
+from dataclasses import replace
 from urllib.parse import urljoin
 
 import certifi
@@ -89,11 +90,21 @@ def _overwatch(count: int, get: Get) -> list[Patch]:
             continue
         for index, part in enumerate(line.path):
             if re.search(r"\b20\d\d\b", part):  # each patch title carries its date
-                grouped.setdefault(part, []).append(Line(line.path[index + 1 :], line.text))
+                grouped.setdefault(part, []).append(replace(line, path=line.path[index + 1 :]))
                 break
     return [
-        Patch("overwatch", title, OVERWATCH, lines)
+        Patch("overwatch", title, OVERWATCH, _label_shared(lines))
         for title, lines in list(grouped.items())[:count]
+    ]
+
+
+def _label_shared(lines: list[Line]) -> list[Line]:
+    """Spell out what italics mean, in patches that say they mark changes to both modes."""
+    if not any(re.search(r"\bboth 5v5 and 6v6\b.*\bitalic", line.text, re.I) for line in lines):
+        return lines
+    return [
+        replace(line, text=f"{line.text} (applies to both 5v5 and 6v6)") if line.italic else line
+        for line in lines
     ]
 
 

@@ -100,6 +100,25 @@ def test_overwatch_keeps_modes_and_patches_apart():
     assert len(patch_notes.latest("overwatch", 5, site)) == 2
 
 
+def test_overwatch_labels_changes_shared_by_both_modes():
+    note = "<p>Note: Changes which apply to both 5v5 and 6v6 are italicized.</p>"
+    changes = (
+        "<h4>Tank</h4><h5>D.Va</h5><ul>\n<li><em>Cooldown up.</em></li>\n"
+        "<li>Damage <em>slightly</em> up.</li><li>Health up.</li></ul>"
+    )
+    page = (
+        f"<h3>Notes – December 18, 2026</h3><h4>5v5 Hero Updates</h4>{note}{changes}"
+        f"<h3>Notes – December 8, 2026</h3><h4>5v5 Hero Updates</h4>{changes}"
+    )
+    new, old = patch_notes.latest("overwatch", 2, lambda url: page)
+    plain = ["Cooldown up.", "Damage slightly up.", "Health up."]
+    assert [line.text for line in new.lines[1:]] == [
+        "Cooldown up. (applies to both 5v5 and 6v6)",
+        *plain[1:],
+    ]
+    assert [line.text for line in old.lines] == plain  # no note, so italics are just emphasis
+
+
 def test_deadlock_skips_event_posts():
     patch = newest("deadlock")
     assert patch.title == "Minor Update - 11-30-2026"
