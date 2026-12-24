@@ -25,6 +25,7 @@ packages = ["src/team_game_coach"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["src"]
 
 [tool.ruff]
 line-length = 100

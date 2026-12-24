@@ -1,7 +1,7 @@
 {
   "mcpServers": {
     "gaming-coach": {
-      "command": "${CLAUDE_PROJECT_DIR:-.}/.venv/bin/python",
+      "command": "${CLAUDE_PROJECT_DIR:-.}/.venv/${TGC_VENV_BIN:-bin}/python",
       "args": ["-m", "team_game_coach.mcp_server"],
       "env": { "PYTHONPATH": "${CLAUDE_PROJECT_DIR:-.}/src" }
     }

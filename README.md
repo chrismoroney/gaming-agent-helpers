@@ -65,8 +65,13 @@ pip install -e ".[mcp]"
 ```
 
 Open this folder in Claude Code, approve the `gaming-coach` server from [.mcp.json](.mcp.json), and
-ask things like "what changed for my junglers?" On Windows, change the command in that file to
-`.venv/Scripts/python.exe`.
+ask things like "what changed for my junglers?"
+
+On Windows, Python sits in a different folder, so run this once, then restart Claude Code:
+
+```powershell
+setx TGC_VENV_BIN Scripts
+```
 
 | Tool | What it does |
 |---|---|
@@ -92,6 +97,18 @@ tgc agents
 
 Review matches in the order you played them, because each one is checked against the goal set by the
 one before. History is stored in `~/.team-game-coach/history.db`. Set `TGC_DB` to move it.
+
+### Play on one computer, review on another
+
+Replays are ordinary files, so either computer can review them:
+
+- **On the gaming PC:** set up the project there and pass the replay's path to `tgc coach`.
+- **On another computer:** copy the `.dem` file over and pass its new path.
+
+Your roster, goals and history stay on the computer that saved them. Pick one for reviewing, because
+goals carry over from match to match. To move everything, copy `history.db` from
+`~/.team-game-coach` (`%USERPROFILE%\.team-game-coach` on Windows) while nothing is using it. This
+replaces the other computer's data; it doesn't merge the two.
 
 ### Notes from Claude (optional)
 
