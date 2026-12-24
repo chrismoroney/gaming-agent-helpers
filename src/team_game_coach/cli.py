@@ -9,8 +9,10 @@ import sys
 
 from .adapters import AdapterError, deadlock, patch_notes
 from .agents import draft_coach, matchup_tutor, patch_impact, post_match_coach, vod_review
+from .core.champions import STYLE
 from .core.llm import ClaudeLLM
-from .core.memory import Memory
+from .core.memory import DEFAULT_DB, Memory
+from .core.roles import ROLES, RoleError
 
 AGENTS = {
     "post-match-coach": post_match_coach,
@@ -19,7 +21,6 @@ AGENTS = {
     "matchup-tutor": matchup_tutor,
     "patch-impact": patch_impact,
 }
-DEFAULT_DB = "~/.team-game-coach/history.db"
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -40,12 +41,16 @@ def main(argv: list[str] | None = None) -> int:
             _print_history(memory)
         elif args.command == "roster":
             _roster(memory, args)
+        elif args.command == "style":
+            _style(memory, args)
+        elif args.command == "pick":
+            print(draft_coach.recommend(memory, args.team))
         elif args.command == "patch":
             return _patch(memory, args)
         else:
             llm = ClaudeLLM() if args.llm else None
             print(post_match_coach.review(deadlock.load(args.replay, args.player), memory, llm))
-    except (AdapterError, RuntimeError) as error:
+    except (AdapterError, draft_coach.DraftError, RoleError, RuntimeError) as error:
         print(f"Error: {error}", file=sys.stderr)
         return 1
     finally:
@@ -72,11 +77,38 @@ def _patch(memory: Memory, args: argparse.Namespace) -> int:
 
 def _roster(memory: Memory, args: argparse.Namespace) -> None:
     if args.action == "add":
-        memory.add_characters(args.game, args.names)
+        memory.add_characters(args.game, args.names, args.role)
     elif args.action == "remove":
         memory.remove_characters(args.game, args.names)
     for game in [args.game] if args.action != "list" else patch_notes.GAMES:
-        print(f"{game}: {', '.join(memory.characters(game)) or '-'}")
+        names = [f"{n} ({role})" if role else n for n, role in memory.roster(game).items()]
+        print(f"{game}: {', '.join(names) or '-'}")
+
+
+def _style(memory: Memory, args: argparse.Namespace) -> None:
+    weights = {trait: getattr(args, trait) for trait in STYLE}
+    if all(weight is None for weight in weights.values()):
+        print("How much do you enjoy each of these? 0 = not at all, 3 = love it")
+        for trait, question in STYLE.items():
+            weights[trait] = _ask(f"{question}: ")
+    weights = {trait: weight or 0 for trait, weight in weights.items()}
+    if not any(weights.values()):
+        raise draft_coach.DraftError("Give at least one answer above 0.")
+    memory.set_style(args.game, weights)
+    print("Saved. Next: tgc pick league")
+
+
+def _ask(prompt: str) -> int:
+    while True:
+        try:
+            answer = input(prompt).strip()
+        except EOFError as error:
+            raise draft_coach.DraftError(
+                "The quiz was not finished, so nothing changed."
+            ) from error
+        if answer in {"0", "1", "2", "3"}:
+            return int(answer)
+        print("Please type 0, 1, 2 or 3.")
 
 
 def _positive(value: str) -> int:
@@ -119,6 +151,18 @@ def _parser() -> argparse.ArgumentParser:
         command = actions.add_parser(action)
         command.add_argument("game", choices=patch_notes.GAMES)
         command.add_argument("names", nargs="+", metavar="character")
+        if action == "add":
+            choices = "; ".join(f"{game}: {', '.join(names)}" for game, names in ROLES.items())
+            command.add_argument("--role", help=f"role for all of these. {choices}")
+
+    style = commands.add_parser("style", help="answer a short quiz about how you like to play")
+    style.add_argument("game", choices=["league"])
+    for trait, question in STYLE.items():
+        style.add_argument(f"--{trait}", type=int, choices=range(4), help=question)
+
+    pick = commands.add_parser("pick", help="suggest junglers you don't play yet")
+    pick.add_argument("game", choices=["league"])
+    pick.add_argument("--team", nargs="+", metavar="champion", help="allies to fit in with")
 
     commands.add_parser("history", help="list reviewed matches")
     commands.add_parser("agents", help="list the agents and their status")

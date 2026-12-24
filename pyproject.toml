@@ -12,11 +12,13 @@ dependencies = ["certifi"]
 
 [project.optional-dependencies]
 deadlock = ["boon-deadlock>=0.21,<0.22"]
+mcp = ["mcp>=2.4,<3"]
 llm = ["anthropic>=2,<3"]
-dev = ["pytest>=8", "ruff>=0.6", "polars>=1"]
+dev = ["pytest>=8", "ruff>=0.6", "polars>=1", "mcp>=2.4,<3"]
 
 [project.scripts]
 tgc = "team_game_coach.cli:main"
+tgc-mcp = "team_game_coach.mcp_server:main"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/team_game_coach"]

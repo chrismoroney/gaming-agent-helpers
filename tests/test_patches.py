@@ -28,6 +28,8 @@ OVERWATCH = """<h1>Patch Notes</h1>
 <h4>6v6 Hero Updates</h4><h4>Tank</h4><h5>D.Va</h5><div>Cannons</div><ul><li>Damage up</li></ul>
 <h4>5v5 Hero Updates</h4><h4>Tank</h4><h5>D.Va</h5><div>Cannons</div><ul><li>Damage down</li></ul>
 <h4>Maps</h4><p>One map is back.</p>
+<div><blz-button href="#patch">Top of post<blz-icon></blz-icon></blz-button></div>
+<div><div>December 8, 2026</div></div>
 <h3>Retail Patch Notes – December 8, 2026</h3><h4>Bug fixes</h4><ul><li>Fixed it</li></ul>"""
 
 
@@ -93,7 +95,28 @@ def test_overwatch_keeps_modes_and_patches_apart():
     assert "5v5 Hero Updates › Tank › Cannons › Damage down" in report
     assert "**Maps**" in report
     assert "Fixed it" not in report
+    texts = [line.text for line in newest("overwatch").lines]
+    assert "Top of post" not in texts and "December 8, 2026" not in texts
     assert len(patch_notes.latest("overwatch", 5, site)) == 2
+
+
+def test_overwatch_labels_changes_shared_by_both_modes():
+    note = "<p>Note: Changes which apply to both 5v5 and 6v6 are italicized.</p>"
+    changes = (
+        "<h4>Tank</h4><h5>D.Va</h5><ul>\n<li><em>Cooldown up.</em></li>\n"
+        "<li>Damage <em>slightly</em> up.</li><li>Health up.</li></ul>"
+    )
+    page = (
+        f"<h3>Notes – December 18, 2026</h3><h4>5v5 Hero Updates</h4>{note}{changes}"
+        f"<h3>Notes – December 8, 2026</h3><h4>5v5 Hero Updates</h4>{changes}"
+    )
+    new, old = patch_notes.latest("overwatch", 2, lambda url: page)
+    plain = ["Cooldown up.", "Damage slightly up.", "Health up."]
+    assert [line.text for line in new.lines[1:]] == [
+        "Cooldown up. (applies to both 5v5 and 6v6)",
+        *plain[1:],
+    ]
+    assert [line.text for line in old.lines] == plain  # no note, so italics are just emphasis
 
 
 def test_deadlock_skips_event_posts():
@@ -115,6 +138,9 @@ def test_changed_layout_is_an_error():
         ("Nunu", "Nunu & Willump", True),
         ("Torbjorn", "Torbjörn", True),
         ("Vi", "Viego", False),
+        ("Omen", "including Omen's From the Shadows", True),
+        ("Lee Sin", "Lee Sin’s Q", True),
+        ("Kai'Sa", "Kai'Sa's Q", True),
         ("", "anything", False),
     ],
 )

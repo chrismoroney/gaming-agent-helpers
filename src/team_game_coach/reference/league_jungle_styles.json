@@ -1,0 +1,29 @@
+{
+  "note": "Maintained by hand. 'gank' or 'farm' only where a source says so. Leave a champion out if unsure.",
+  "checked": "2026-12-23",
+  "sources": {
+    "dignitas": "https://dignitas.gg/articles/best-ganking-champions-in-league-of-legends-2025",
+    "esports": "https://www.esports.net/wiki/guides/lol-jungle-tier-list/",
+    "fandomspot": "https://www.fandomspot.com/lol-best-jungle-gankers/",
+    "gameleap-18": "https://www.gameleap.com/articles/lol-14-18-jungle-champions-tier-list",
+    "gameleap-19": "https://gameleap.com/articles/lol-14-19-tier-list-best-jungle-champions",
+    "player": "The player's own view"
+  },
+  "champions": {
+    "Ekko": ["gank", "gameleap-19"],
+    "Hecarim": ["gank", "fandomspot"],
+    "Jarvan IV": ["gank", "dignitas"],
+    "Karthus": ["farm", "gameleap-19"],
+    "Lee Sin": ["gank", "dignitas"],
+    "Lillia": ["farm", "player"],
+    "Master Yi": ["farm", "gameleap-18"],
+    "Nocturne": ["farm", "dignitas"],
+    "Nunu & Willump": ["gank", "dignitas"],
+    "Rek'Sai": ["gank", "esports"],
+    "Shyvana": ["farm", "gameleap-18"],
+    "Udyr": ["farm", "gameleap-18"],
+    "Viego": ["gank", "gameleap-19"],
+    "Xin Zhao": ["gank", "esports"],
+    "Zac": ["gank", "fandomspot"]
+  }
+}

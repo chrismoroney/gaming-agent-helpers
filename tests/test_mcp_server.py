@@ -1,0 +1,108 @@
+import asyncio
+
+import pytest
+
+pytest.importorskip("mcp")
+
+from mcp import Client
+
+from team_game_coach.adapters import AdapterError, patch_notes
+from team_game_coach.core.memory import Goal, Memory
+from team_game_coach.core.patches import Line, Patch
+from team_game_coach.mcp_server import server
+
+PATCH = Patch(
+    "league",
+    "Patch 1.2",
+    "https://x",
+    [
+        Line((), "Hello there"),
+        Line(("Champions", "Lee Sin", "Q"), "Cooldown: 10 ⇒ 8"),
+        Line(("Items", "Big Sword"), "Cost: 1 ⇒ 2"),
+    ],
+)
+
+
+@pytest.fixture
+def db(tmp_path, monkeypatch):
+    path = tmp_path / "h.db"
+    monkeypatch.setenv("TGC_DB", str(path))
+    monkeypatch.setattr(patch_notes, "latest", lambda game, count: [PATCH] * count)
+    return path
+
+
+def call(name, **arguments):
+    async def run():
+        async with Client(server) as client:
+            return await client.call_tool(name, arguments)
+
+    return asyncio.run(run())
+
+
+def text(result):
+    return "\n".join(block.text for block in result.content)
+
+
+def test_roster_is_shared_with_the_patch_tool(db):
+    assert "only an outline" in text(call("get_patch_notes", game="league"))
+    assert not call("update_roster", game="league", add=["Lee Sin", "Nunu"]).is_error
+    call("update_roster", game="league", remove=["nunu"])
+    assert '"Lee Sin"' in text(call("get_roster")) and "Nunu" not in text(call("get_roster"))
+    assert "Champions › Q › Cooldown: 10 ⇒ 8" in text(call("get_patch_notes", game="league"))
+
+
+def test_roles(db):
+    added = call("update_roster", game="overwatch", add=["Ana"], role="support")
+    assert added.structured_content == {"Ana": "support"}
+    assert call("get_roster").structured_content["overwatch"] == {"Ana": "support"}
+    wrong = call("update_roster", game="overwatch", add=["Ana"], role="jungle")
+    assert wrong.is_error and "tank" in text(wrong)
+    assert call("update_roster", game="overwatch", role="tank").is_error
+
+
+def test_section_returns_only_that_heading(db):
+    items = text(call("get_patch_notes", game="league", section="items"))
+    assert "Items › Big Sword › Cost: 1 ⇒ 2" in items and "Cooldown" not in items
+    assert "Hello there" in text(call("get_patch_notes", game="league", section="General"))
+    missing = text(call("get_patch_notes", game="league", section="Runes"))
+    assert "Champions" in missing and "Items" in missing  # says what can be asked for
+
+
+def test_history(db):
+    assert not text(call("get_match_history")).strip("[]")
+    memory = Memory(db)
+    memory.save(
+        game="deadlock",
+        player_id="76561190000000000",
+        match_id="m1",
+        character="Haze",
+        won=False,
+        counts={"isolated_death": 2},
+        report="Focus: stay close",
+        goal=Goal("isolated_death", 1),
+    )
+    memory.close()
+    short = text(call("get_match_history"))
+    assert "loss" in short and "isolated_death" in short and "Focus" not in short
+    assert "76561190000000000" not in short
+    assert "Focus: stay close" in text(call("get_match_history", include_reports=True))
+
+
+def test_errors_reach_the_model(db, monkeypatch):
+    def down(game, count):
+        raise AdapterError("site down")
+
+    monkeypatch.setattr(patch_notes, "latest", down)
+    result = call("get_patch_notes", game="league")
+    assert result.is_error and "site down" in text(result)
+    assert call("get_patch_notes", game="chess").is_error
+    assert call("update_roster", game="league", add=[" "]).is_error
+
+
+def test_jungler_suggestions(db):
+    result = call("suggest_junglers")
+    assert result.is_error and "style" in text(result)
+    assert call("set_league_style", ganks=0, skirmishes=0, engage=0, easy=0).is_error
+    assert call("set_league_style", ganks=9, skirmishes=0, engage=0, easy=0).is_error
+    assert not call("set_league_style", ganks=3, skirmishes=2, engage=0, easy=0).is_error
+    assert text(call("suggest_junglers")).count("\n## ") == 3
