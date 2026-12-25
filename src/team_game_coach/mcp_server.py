@@ -17,9 +17,10 @@ from mcp.types import ToolAnnotations
 from pydantic import Field
 
 from .adapters import AdapterError, patch_notes
-from .agents import draft_coach, patch_impact
+from .agents import draft_coach, patch_impact, stadium_coach
 from .core.memory import DEFAULT_DB, Memory
 from .core.roles import ROLES, RoleError
+from .core.stadium import STARTING_CASH, Situation, StadiumError
 
 Game = Literal["league", "valorant", "overwatch", "deadlock"]
 MAX_CHARS = 40_000
@@ -191,6 +192,100 @@ def suggest_junglers(
             return draft_coach.recommend(memory, team)
         except draft_coach.DraftError as error:
             raise ToolError(str(error)) from error
+
+
+Problem = Literal[
+    "dying_fast",
+    "worn_down",
+    "stunned",
+    "pushed_around",
+    "cant_finish_kills",
+    "cant_reach_targets",
+    "team_dies_first",
+    "losing_tank_duel",
+    "blocked_by_barrier",
+]
+Names = list[str] | None
+
+
+@server.tool(annotations=ToolAnnotations(read_only_hint=True, open_world_hint=False))
+def plan_stadium_round(
+    hero: Annotated[str, Field(description="Who the user plays: Winston, D.Va, Ramattra, Sigma")],
+    enemies: Annotated[list[str], Field(description="Every enemy hero the user can name")],
+    allies: Annotated[Names, Field(description="Teammates, without the user")] = None,
+    cash: Annotated[int, Field(ge=0, description="Unspent cash")] = STARTING_CASH,
+    items: Annotated[Names, Field(description="Items already owned")] = None,
+    powers: Annotated[Names, Field(description="Powers already taken")] = None,
+    rounds_won: Annotated[int, Field(ge=0)] = 0,
+    rounds_lost: Annotated[int, Field(ge=0)] = 0,
+    problems: Annotated[
+        list[Problem] | None, Field(description="What the user says is going wrong")
+    ] = None,
+    killed_by: Annotated[Names, Field(description="Enemies who keep killing the user")] = None,
+) -> str:
+    """Plan an Overwatch Stadium round from both teams, the score and the user's feedback.
+
+    Ask for anything that would change the answer and is missing, above all the enemy
+    supports, cash and what went wrong last round. Turn the user's own words into
+    `problems` and `killed_by`. Call again whenever the situation changes.
+
+    Treat the result as a starting point: explain it in your own words, weigh it against
+    what the user told you, and say where you disagree and why. Take costs and effects from
+    the result, not from memory. If it is long past the date in the result, check
+    get_patch_notes with section "Stadium Updates".
+    """
+    situation = Situation(
+        hero,
+        enemies,
+        allies or [],
+        cash,
+        items or [],
+        powers or [],
+        rounds_won,
+        rounds_lost,
+        list(problems or []),
+        killed_by or [],
+    )
+    with _memory() as memory:
+        try:
+            return stadium_coach.advise(memory, situation)
+        except StadiumError as error:
+            raise ToolError(str(error)) from error
+
+
+@server.tool(
+    annotations=ToolAnnotations(
+        destructive_hint=False, idempotent_hint=False, open_world_hint=False
+    )
+)
+def log_stadium_round(
+    hero: str,
+    enemies: list[str],
+    won: bool,
+    allies: Names = None,
+    items: Names = None,
+    powers: Names = None,
+    problems: list[Problem] | None = None,
+    note: Annotated[str, Field(description="What the user said about it, briefly")] = "",
+) -> str:
+    """Save how a Stadium round went, once per round, when the user says how it went.
+
+    Later plans against similar teams show it, and give weight to problems from lost rounds.
+    """
+    situation = Situation(
+        hero,
+        enemies,
+        allies or [],
+        items=items or [],
+        powers=powers or [],
+        problems=list(problems or []),
+    )
+    with _memory() as memory:
+        try:
+            played = stadium_coach.record(memory, situation, won, note)
+        except StadiumError as error:
+            raise ToolError(str(error)) from error
+    return f"Saved: {'won' if won else 'lost'} as {played.hero} into {', '.join(played.enemies)}."
 
 
 def main() -> None:

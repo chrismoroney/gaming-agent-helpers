@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from pathlib import Path
 
 from . import roles
@@ -42,6 +42,12 @@ CREATE TABLE IF NOT EXISTS style (
     weight INTEGER NOT NULL,
     PRIMARY KEY (game, trait)
 );
+CREATE TABLE IF NOT EXISTS stadium_rounds (
+    seq INTEGER PRIMARY KEY AUTOINCREMENT,
+    hero TEXT NOT NULL,
+    won INTEGER NOT NULL,
+    details TEXT NOT NULL
+);
 """
 
 
@@ -49,6 +55,18 @@ CREATE TABLE IF NOT EXISTS style (
 class Goal:
     code: str
     target: int  # at most this many occurrences in a match
+
+
+@dataclass(frozen=True)
+class StadiumRound:
+    hero: str
+    enemies: list[str]
+    allies: list[str]
+    powers: list[str]
+    items: list[str]
+    won: bool
+    problems: list[str]
+    note: str = ""
 
 
 class Memory:
@@ -143,6 +161,25 @@ class Memory:
     def style(self, game: str) -> dict[str, int]:
         rows = self._db.execute("SELECT trait, weight FROM style WHERE game=?", (game,))
         return {row["trait"]: row["weight"] for row in rows}
+
+    def save_stadium_round(self, played: StadiumRound) -> None:
+        details = asdict(played)
+        hero, won = details.pop("hero"), details.pop("won")
+        with self._db:
+            self._db.execute(
+                "INSERT INTO stadium_rounds (hero, won, details) VALUES (?,?,?)",
+                (hero, won, json.dumps(details, ensure_ascii=False)),
+            )
+
+    def stadium_rounds(self, hero: str) -> list[StadiumRound]:
+        """Every saved round on this hero, newest first."""
+        rows = self._db.execute(
+            "SELECT won, details FROM stadium_rounds WHERE hero=? ORDER BY seq DESC", (hero,)
+        )
+        return [
+            StadiumRound(hero=hero, won=bool(row["won"]), **json.loads(row["details"]))
+            for row in rows
+        ]
 
     def add_characters(self, game: str, names: list[str], role: str | None = None) -> None:
         """Save characters. With a role, also set it on any that are already saved."""
