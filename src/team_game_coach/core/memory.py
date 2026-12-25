@@ -162,14 +162,20 @@ class Memory:
         rows = self._db.execute("SELECT trait, weight FROM style WHERE game=?", (game,))
         return {row["trait"]: row["weight"] for row in rows}
 
-    def save_stadium_round(self, played: StadiumRound) -> None:
+    def save_stadium_round(self, played: StadiumRound, seq: int | None = None) -> int:
+        """Store a round and return its number. Pass that number to replace the round."""
         details = asdict(played)
         hero, won = details.pop("hero"), details.pop("won")
         with self._db:
-            self._db.execute(
-                "INSERT INTO stadium_rounds (hero, won, details) VALUES (?,?,?)",
-                (hero, won, json.dumps(details, ensure_ascii=False)),
+            cursor = self._db.execute(
+                "INSERT OR REPLACE INTO stadium_rounds (seq, hero, won, details) VALUES (?,?,?,?)",
+                (seq, hero, won, json.dumps(details, ensure_ascii=False)),
             )
+        return cursor.lastrowid
+
+    def delete_stadium_round(self, seq: int) -> None:
+        with self._db:
+            self._db.execute("DELETE FROM stadium_rounds WHERE seq=?", (seq,))
 
     def stadium_rounds(self, hero: str) -> list[StadiumRound]:
         """Every saved round on this hero, newest first."""

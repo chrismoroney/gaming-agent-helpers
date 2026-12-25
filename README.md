@@ -1,7 +1,8 @@
 # gaming-agent-helpers
 
-Coaching agents for team games. They work on **finished** matches, not live ones: no autoplay, no
-overlays, and no reading game memory.
+Coaching agents for team games. They never touch the game itself: no autoplay, no overlays, and no
+reading game memory. Most work on finished matches. The Stadium coach can be used between rounds,
+and knows only what you tell it.
 
 | Agent | Status | What it does |
 |---|---|---|
@@ -56,7 +57,23 @@ tgc pick league --team Jinx Lulu Ornn  # practise drafting around allies
 Style fit, your results and draft fit are scored separately, using plain code. Champions on your
 roster are left out.
 
-## Plan a Stadium round
+## Talk to the Stadium coach
+
+Double-click `Stadium Coach.command` on a Mac or `Stadium Coach.bat` on Windows, or run `tgc live`.
+A page opens in your browser. Click **Start listening** once, then start each update with "Coach":
+
+- "Coach, I'm Winston against Rein, Reaper, Ashe, Brig and Juno."
+- "Coach, my team is Tracer, Cassidy, Ana and Lúcio."
+- "Coach, we lost, I have nine thousand, Reaper keeps killing me."
+- "Coach, bought it." "Coach, undo." "Coach, new match."
+
+It remembers the match, saves each result for next time, and reads its answers out. There are buttons
+and a text box too. It follows set kinds of updates rather than open conversation.
+
+Voice needs Chrome, Edge or Safari. The browser turns speech into text and may send the audio to its
+maker to do it. The page itself only runs on your computer.
+
+## Plan a Stadium round by typing
 
 ```bash
 tgc stadium Winston --enemy Reinhardt Brigitte Juno --ally Tracer Ana --cash 10000

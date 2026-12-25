@@ -5,19 +5,24 @@ from __future__ import annotations
 from dataclasses import replace
 
 from ..core.memory import Memory, StadiumRound
-from ..core.stadium import NEEDS, Choice, Needs, Situation, load, plan, resolve
+from ..core.stadium import NEEDS, Choice, Needs, Plan, Situation, load, plan, resolve
 
 STATUS = "working"
 SUMMARY = "Plans Overwatch Stadium powers and items around both teams"
 SHARED = 2  # enemies in common that make an earlier round worth recalling
 
 
-def advise(memory: Memory, situation: Situation) -> str:
-    """Return a Markdown plan. Problems from similar lost rounds count too, but for less."""
+def think(memory: Memory, situation: Situation) -> tuple[Situation, Plan, list[StadiumRound]]:
+    """Plan a round. Problems from similar lost rounds count too, but for less."""
     s = resolve(situation)
     past = _similar(memory, s)
     s = replace(s, past_problems=[p for r in past if not r.won for p in r.problems])
-    result = plan(s)
+    return s, plan(s), past
+
+
+def advise(memory: Memory, situation: Situation) -> str:
+    """Return a plan as Markdown."""
+    s, result, past = think(memory, situation)
     data = load()
     kit = data["heroes"][s.hero]
     versus = ", ".join(s.enemies)
@@ -66,6 +71,28 @@ def advise(memory: Memory, situation: Situation) -> str:
     return "\n".join(lines)
 
 
+def aloud(result: Plan) -> str:
+    """The plan in a few short sentences, for listening to between rounds."""
+    parts = []
+    if result.sell:
+        parts.append(f"Sell {_spoken(result.sell)}.")
+    if result.buy:
+        parts.append(f"Buy {_spoken(result.buy)}.")
+    else:
+        parts.append("Save your cash.")
+    if result.powers:
+        parts.append(f"If you have a power pick, take {result.powers[0].name}.")
+    if result.save_for:
+        parts.append(f"Next, save for {result.save_for[0].name}.")
+    parts.append(f"Go for {result.targets[0]} first.")
+    return " ".join(parts)
+
+
+def _spoken(choices: list[Choice]) -> str:
+    *most, last = [c.name for c in choices]
+    return f"{', '.join(most)} and {last}" if most else last
+
+
 def _line(choice: Choice, needs: Needs, start: str = "") -> str:
     cost = f" ({choice.cost:,})" if choice.cost else ""
     reasons = []
@@ -91,11 +118,12 @@ def _recall(r: StadiumRound) -> str:
     return text + (f" Your note: {r.note}" if r.note else "")
 
 
-def record(memory: Memory, situation: Situation, won: bool, note: str = "") -> StadiumRound:
-    """Save how a round went, so later plans can use it."""
+def record(
+    memory: Memory, situation: Situation, won: bool, note: str = "", seq: int | None = None
+) -> tuple[StadiumRound, int]:
+    """Save how a round went, so later plans can use it. With `seq`, correct that round."""
     s = resolve(situation)
     played = StadiumRound(
         s.hero, s.enemies, s.allies, s.powers, s.items, won, s.problems, note.strip()
     )
-    memory.save_stadium_round(played)
-    return played
+    return played, memory.save_stadium_round(played, seq)

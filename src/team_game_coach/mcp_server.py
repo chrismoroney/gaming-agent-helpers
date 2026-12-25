@@ -282,7 +282,7 @@ def log_stadium_round(
     )
     with _memory() as memory:
         try:
-            played = stadium_coach.record(memory, situation, won, note)
+            played, _ = stadium_coach.record(memory, situation, won, note)
         except StadiumError as error:
             raise ToolError(str(error)) from error
     return f"Saved: {'won' if won else 'lost'} as {played.hero} into {', '.join(played.enemies)}."
