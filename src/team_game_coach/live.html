@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stadium coach</title>
+<style>
+  :root { color-scheme: dark; --bg: #14171c; --panel: #1e232b; --line: #323a46; --text: #eef1f5;
+    --dim: #a3adba; --accent: #ffa63d; --good: #6fd08c; --bad: #ff8d85; }
+  * { box-sizing: border-box; }
+  body { margin: 0 auto; max-width: 1100px; padding: 20px; background: var(--bg); color: var(--text);
+    font: 18px/1.45 system-ui, sans-serif; }
+  header { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; }
+  h1 { font-size: 20px; margin: 0; }
+  h2 { font-size: 15px; margin: 0 0 8px; color: var(--dim); font-weight: 600; }
+  #score { font-size: 28px; font-weight: 700; margin-left: auto; font-variant-numeric: tabular-nums; }
+  #cash { font-size: 28px; font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; }
+  button, input[type=text] { font: inherit; color: inherit; background: var(--panel);
+    border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; }
+  button { cursor: pointer; }
+  button:hover { border-color: var(--dim); }
+  :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  #mic { font-weight: 700; background: var(--accent); color: #1b1200; border-color: var(--accent); }
+  #mic[aria-pressed=true] { background: transparent; color: var(--accent); }
+  #reply { font-size: 28px; line-height: 1.35; margin: 20px 0 6px; min-height: 2.7em; text-wrap: pretty; }
+  #heard { color: var(--dim); min-height: 1.5em; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0; align-items: center; }
+  form { flex: 1 1 260px; display: flex; gap: 8px; }
+  form input { flex: 1; min-width: 0; }
+  main { display: grid; grid-template-columns: 1.3fr 1fr; gap: 16px; margin-top: 20px; }
+  section { background: var(--panel); border-radius: 10px; padding: 16px; margin-bottom: 16px; }
+  ul { list-style: none; margin: 0; padding: 0; }
+  li + li { margin-top: 10px; }
+  .gives, .note { color: var(--dim); font-size: 16px; display: block; }
+  .cost { color: var(--accent); font-variant-numeric: tabular-nums; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+  .chips button { padding: 4px 10px; font-size: 16px; }
+  .chips button::after { content: " ×"; color: var(--dim); }
+  .none { color: var(--dim); }
+  .enemy { border-color: var(--bad); } .ally { border-color: var(--good); }
+  label { color: var(--dim); font-size: 16px; }
+  @media (max-width: 760px) { main { grid-template-columns: 1fr; } #reply { font-size: 23px; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Stadium coach</h1>
+  <button id="mic" aria-pressed="false">Start listening</button>
+  <label><input type="checkbox" id="wake" checked> Only answer after “Coach”</label>
+  <label><input type="checkbox" id="voice" checked> Speak answers</label>
+  <span id="score" aria-label="Rounds won and lost">0–0</span>
+  <span id="cash">3,500</span>
+</header>
+
+<p id="reply" aria-live="polite"></p>
+<div id="heard"></div>
+
+<div class="row">
+  <button data-say="we won">Won round</button>
+  <button data-say="we lost">Lost round</button>
+  <button data-say="bought it">Bought it</button>
+  <button data-say="took the power">Took the power</button>
+  <button data-say="say it again">Repeat</button>
+  <button data-say="undo">Undo</button>
+  <button data-say="new match">New match</button>
+  <form id="type"><input type="text" id="text" aria-label="Type an update" autocomplete="off"
+    placeholder="Or type: lost, 9k, Reaper keeps killing me"><button>Send</button></form>
+</div>
+
+<main>
+  <div id="plan"></div>
+  <div>
+    <section id="teams"></section>
+    <section>
+      <h2>Things you can say</h2>
+      <ul class="note">
+        <li>“Coach, I'm Winston against Rein, Reaper, Ashe, Brig and Juno”</li>
+        <li>“Coach, my team is Tracer, Cassidy, Ana and Lúcio”</li>
+        <li>“Coach, we lost, I have nine thousand, Reaper keeps killing me”</li>
+        <li>“Coach, bought it” or “Coach, I bought Smart Armor”</li>
+        <li>“Coach, how do I play into Brig?”</li>
+      </ul>
+      <p class="note">Your browser turns speech into text, and may send the audio to its maker
+        (Google for Chrome, Apple for Safari) to do it. Nothing else leaves this computer.</p>
+    </section>
+  </div>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const el = (tag, text, cls) => {
+  const node = document.createElement(tag);
+  if (text) node.textContent = text;
+  if (cls) node.className = cls;
+  return node;
+};
+
+function show(state) {
+  const { match, plan } = state;
+  if (state.reply) $("reply").textContent = state.reply;
+  $("score").textContent = `${match.won}–${match.lost}`;
+  $("cash").textContent = match.cash.toLocaleString();
+
+  const teams = $("teams");
+  teams.replaceChildren();
+  const chips = (title, names, cls, how) => {
+    teams.append(el("h2", title));
+    const row = el("div", "", "chips");
+    if (!names.length) row.append(el("span", "None yet", "none"));
+    for (const name of names) {
+      const chip = el("button", name.replaceAll("_", " "), cls);
+      chip.title = `Remove ${chip.textContent}`;
+      chip.onclick = () => say(`${how} ${name}`);
+      row.append(chip);
+    }
+    teams.append(row);
+  };
+  teams.append(el("h2", match.hero ? `Playing ${match.hero}` : "No hero yet"));
+  chips("Against", match.enemies, "enemy", "remove");
+  chips("With", match.allies, "ally", "remove");
+  chips("Items", match.items, "", "sold");
+  chips("Powers", match.powers, "", "remove");
+
+  const box = $("plan");
+  box.replaceChildren();
+  if (!plan) return;
+  const list = (title, cards) => {
+    if (!cards.length) return;
+    const part = el("section");
+    part.append(el("h2", title));
+    const ul = el("ul");
+    for (const card of cards) {
+      const li = el("li");
+      li.append(el("strong", card.name));
+      if (card.cost) li.append(" ", el("span", card.cost.toLocaleString(), "cost"));
+      li.append(el("span", card.gives, "gives"));
+      ul.append(li);
+    }
+    part.append(ul);
+    box.append(part);
+  };
+  const how = el("section");
+  how.append(el("h2", "Plan"), el("div", `${plan.style}.`));
+  box.append(how);
+  list("Sell", plan.sell);
+  list("Buy now", plan.buy);
+  list("Next power, best first", plan.powers);
+  list("Save for", plan.later);
+  const notes = el("section");
+  notes.append(el("h2", "How to play it"));
+  const ul = el("ul");
+  for (const note of plan.notes) ul.append(el("li", `${note}.`));
+  notes.append(ul);
+  box.append(notes);
+}
+
+let openUntil = 0;   // until then, answer without the wake word
+async function say(text) {
+  $("heard").textContent = `You: ${text}`;
+  try {
+    const answer = await fetch("/say", { method: "POST",
+      headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }) });
+    const state = await answer.json();
+    if (!answer.ok) throw new Error(state.error);
+    show(state);
+    speak(state.reply, () => { if (state.asking) openUntil = Date.now() + 12000; });
+  } catch (error) {
+    $("reply").textContent = "The coach isn't running. Start it again, then reload this page.";
+  }
+}
+
+let speaking = false;
+function speak(text, after = () => {}) {
+  speechSynthesis.cancel();
+  if (!text || !$("voice").checked) return after();
+  const line = new SpeechSynthesisUtterance(text);
+  line.lang = "en-US";
+  line.rate = 1.1;
+  speaking = true;
+  clearTimeout(quiet);
+  pending = "";
+  if (listening) ear.abort();   // don't listen to ourselves
+  const done = () => {
+    if (current !== line) return;
+    current = null;
+    speaking = false;
+    after();
+    if (listening) start();
+  };
+  current = line;
+  line.onend = line.onerror = done;
+  setTimeout(done, 4000 + text.length * 100);   // some browsers forget to say they finished
+  speechSynthesis.speak(line);
+}
+let current = null;
+
+const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+const ear = Recognition && new Recognition();
+let listening = false, running = false;
+const WAKE = /^.*\b(?:coach|coaches|coached|couch|koch|coach's)\b[\s,.!?]*/i;
+
+// Browsers differ: some mark phrases as final after a pause, others only when stopped. So this
+// collects everything heard and decides by itself, after a short silence, that you have finished.
+let pending = "", pendingSince = 0, quiet = 0, discard = false;
+
+function start() {
+  if (running || speaking) return;
+  try { ear.start(); running = true; discard = false; } catch { /* still stopping: onend retries */ }
+}
+function setListening(on) {
+  listening = on;
+  $("mic").setAttribute("aria-pressed", on);
+  $("mic").textContent = on ? "Listening (click when done)" : "Start listening";
+  if (on) return start();
+  finish(true);
+  ear.abort();
+}
+function finish(clicked = false) {
+  clearTimeout(quiet);
+  const text = pending;
+  pending = "";
+  if (!text) return;
+  discard = true;   // anything else from this turn is a late copy of the same words
+  ear.abort();      // onend starts a fresh turn
+  const open = clicked || !$("wake").checked || pendingSince < openUntil;
+  const called = WAKE.test(text);
+  const rest = text.replace(WAKE, "").trim();
+  if (called && !rest) { openUntil = Date.now() + 12000; $("heard").textContent = "Yes?"; }
+  else if (called || open) { openUntil = 0; say(rest); }
+  else $("heard").textContent = `Heard “${text}”. Start with “Coach” if that was for me.`;
+}
+if (ear) {
+  ear.continuous = true;
+  ear.interimResults = true;
+  ear.lang = "en-US";
+  ear.onresult = (event) => {
+    if (speaking || discard) return;
+    const results = [...event.results];
+    const text = results.map((r) => r[0].transcript.trim()).join(" ").trim();
+    if (!text) return;
+    if (!pending) pendingSince = Date.now();
+    pending = text;
+    $("heard").textContent = `… ${text}`;
+    clearTimeout(quiet);
+    quiet = setTimeout(finish, results.every((r) => r.isFinal) ? 1000 : 1800);
+  };
+  ear.onerror = (event) => {
+    if (event.error === "not-allowed" || event.error === "service-not-allowed") {
+      setListening(false);
+      $("reply").textContent = "The microphone is blocked. Allow it in the address bar, then try again.";
+    } else if (event.error === "network") {
+      setListening(false);
+      $("reply").textContent = "Speech recognition couldn't connect. You can still type or use the buttons.";
+    }
+  };
+  ear.onend = () => {
+    running = false;
+    finish();
+    if (listening && !speaking) setTimeout(start, 250);
+  };
+  $("mic").onclick = () => setListening(!listening);
+} else {
+  $("mic").disabled = true;
+  $("mic").textContent = "Voice needs Chrome, Edge or Safari";
+}
+
+document.querySelectorAll("[data-say]").forEach((b) => { b.onclick = () => say(b.dataset.say); });
+$("type").onsubmit = (event) => {
+  event.preventDefault();
+  const text = $("text").value.trim();
+  if (text) say(text);
+  $("text").value = "";
+};
+fetch("/state").then((r) => r.json()).then((state) => {
+  show(state);
+  if (!state.match.hero) $("reply").textContent = "Who are you playing, and who are you against?";
+});
+</script>
+</body>
+</html>

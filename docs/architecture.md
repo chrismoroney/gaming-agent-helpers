@@ -45,6 +45,13 @@ rather than CSS classes, so small site redesigns shouldn't break it.
 Which basic abilities have crowd control or a dash is read from the ability text. Mistakes go in
 `CORRECTIONS` with a reason.
 
+## Live page
+
+`live.py` is a third front end, for talking during a match. `core/stadium_talk.py` turns loose speech
+into changes to a `Match` using plain rules, so it answers at once with no API key. `live.html` does
+the listening and speaking through the browser. When a hero is misheard, add what the page showed to
+`SOUNDS_LIKE`. The server only accepts requests from the computer it runs on.
+
 ## Stadium data
 
 `core/stadium.py` plans from `reference/overwatch_stadium.json`, which is kept by hand:

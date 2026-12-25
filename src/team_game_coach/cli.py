@@ -7,6 +7,7 @@ import json
 import os
 import sys
 
+from . import live
 from .adapters import AdapterError, deadlock, patch_notes
 from .agents import (
     draft_coach,
@@ -54,6 +55,8 @@ def main(argv: list[str] | None = None) -> int:
             _style(memory, args)
         elif args.command == "pick":
             print(draft_coach.recommend(memory, args.team))
+        elif args.command == "live":
+            live.serve(args.db, args.port, open_browser=not args.no_browser)
         elif args.command == "stadium":
             _stadium(memory, args)
         elif args.command == "patch":
@@ -200,6 +203,10 @@ def _parser() -> argparse.ArgumentParser:
     pick = commands.add_parser("pick", help="suggest junglers you don't play yet")
     pick.add_argument("game", choices=["league"])
     pick.add_argument("--team", nargs="+", metavar="champion", help="allies to fit in with")
+
+    talk = commands.add_parser("live", help="talk to the Stadium coach while you play")
+    talk.add_argument("--port", type=_positive, default=live.PORT)
+    talk.add_argument("--no-browser", action="store_true", help="only print the address")
 
     stadium = commands.add_parser("stadium", help="plan an Overwatch Stadium round")
     stadium.add_argument("hero", help="who you play")
