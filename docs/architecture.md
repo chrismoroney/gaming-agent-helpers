@@ -45,6 +45,20 @@ rather than CSS classes, so small site redesigns shouldn't break it.
 Which basic abilities have crowd control or a dash is read from the ability text. Mistakes go in
 `CORRECTIONS` with a reason.
 
+## Stadium data
+
+`core/stadium.py` plans from `reference/overwatch_stadium.json`, which is kept by hand:
+
+| Part | Holds |
+|---|---|
+| `items`, `heroes` | Cost, a short description, and tags for the needs each option covers, from 0 to 1 |
+| `opponents` | What each enemy threatens, how easy they are to kill, and how much they heal |
+| `combos` | What changes when two enemies are together |
+
+Costs and effects are facts to check against each patch. Tags and threats are judgement, so change
+them when real rounds disagree. After a patch, read its "Stadium Updates", edit the file and move
+`checked` forward. To add a hero to play, add its styles and powers under `heroes`, and its items.
+
 ## Add a rule
 
 1. Add its title, advice and weight to `RULES`, and its check to `analyze`.

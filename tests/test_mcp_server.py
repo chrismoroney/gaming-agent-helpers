@@ -1,4 +1,5 @@
 import asyncio
+from typing import get_args
 
 import pytest
 
@@ -9,7 +10,8 @@ from mcp import Client
 from team_game_coach.adapters import AdapterError, patch_notes
 from team_game_coach.core.memory import Goal, Memory
 from team_game_coach.core.patches import Line, Patch
-from team_game_coach.mcp_server import server
+from team_game_coach.core.stadium import PROBLEMS
+from team_game_coach.mcp_server import Problem, server
 
 PATCH = Patch(
     "league",
@@ -58,6 +60,21 @@ def test_roles(db):
     wrong = call("update_roster", game="overwatch", add=["Ana"], role="jungle")
     assert wrong.is_error and "tank" in text(wrong)
     assert call("update_roster", game="overwatch", role="tank").is_error
+
+
+def test_stadium(db):
+    match = {"hero": "Winston", "enemies": ["Reinhardt", "Brigitte", "Juno"]}
+    logged = call("log_stadium_round", **match, won=False, problems=["stunned"], note="whipped")
+    assert not logged.is_error
+    planned = text(call("plan_stadium_round", **match, cash=9000, killed_by=["Brigitte"]))
+    assert "whipped" in planned and "earlier loss: stunned" in planned
+    assert call("plan_stadium_round", **match, problems=["lag"]).is_error
+    wrong = call("plan_stadium_round", hero="Ana", enemies=["Reinhardt"])
+    assert wrong.is_error and "Winston" in text(wrong)
+
+
+def test_problem_choices_match_the_planner():
+    assert set(get_args(Problem)) == set(PROBLEMS)
 
 
 def test_section_returns_only_that_heading(db):

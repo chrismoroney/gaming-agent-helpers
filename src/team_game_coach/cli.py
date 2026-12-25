@@ -8,11 +8,19 @@ import os
 import sys
 
 from .adapters import AdapterError, deadlock, patch_notes
-from .agents import draft_coach, matchup_tutor, patch_impact, post_match_coach, vod_review
+from .agents import (
+    draft_coach,
+    matchup_tutor,
+    patch_impact,
+    post_match_coach,
+    stadium_coach,
+    vod_review,
+)
 from .core.champions import STYLE
 from .core.llm import ClaudeLLM
 from .core.memory import DEFAULT_DB, Memory
 from .core.roles import ROLES, RoleError
+from .core.stadium import PROBLEMS, STARTING_CASH, Situation, StadiumError
 
 AGENTS = {
     "post-match-coach": post_match_coach,
@@ -20,6 +28,7 @@ AGENTS = {
     "draft-coach": draft_coach,
     "matchup-tutor": matchup_tutor,
     "patch-impact": patch_impact,
+    "stadium-coach": stadium_coach,
 }
 
 
@@ -45,12 +54,20 @@ def main(argv: list[str] | None = None) -> int:
             _style(memory, args)
         elif args.command == "pick":
             print(draft_coach.recommend(memory, args.team))
+        elif args.command == "stadium":
+            _stadium(memory, args)
         elif args.command == "patch":
             return _patch(memory, args)
         else:
             llm = ClaudeLLM() if args.llm else None
             print(post_match_coach.review(deadlock.load(args.replay, args.player), memory, llm))
-    except (AdapterError, draft_coach.DraftError, RoleError, RuntimeError) as error:
+    except (
+        AdapterError,
+        draft_coach.DraftError,
+        RoleError,
+        StadiumError,
+        RuntimeError,
+    ) as error:
         print(f"Error: {error}", file=sys.stderr)
         return 1
     finally:
@@ -83,6 +100,26 @@ def _roster(memory: Memory, args: argparse.Namespace) -> None:
     for game in [args.game] if args.action != "list" else patch_notes.GAMES:
         names = [f"{n} ({role})" if role else n for n, role in memory.roster(game).items()]
         print(f"{game}: {', '.join(names) or '-'}")
+
+
+def _stadium(memory: Memory, args: argparse.Namespace) -> None:
+    situation = Situation(
+        args.hero,
+        args.enemy,
+        args.ally,
+        args.cash,
+        args.item,
+        args.power,
+        args.won,
+        args.lost,
+        args.problem,
+        args.killed_by,
+    )
+    if args.log:
+        stadium_coach.record(memory, situation, args.log == "win", args.note)
+        print("Saved. Later plans against similar teams will use it.")
+    else:
+        print(stadium_coach.advise(memory, situation))
 
 
 def _style(memory: Memory, args: argparse.Namespace) -> None:
@@ -163,6 +200,27 @@ def _parser() -> argparse.ArgumentParser:
     pick = commands.add_parser("pick", help="suggest junglers you don't play yet")
     pick.add_argument("game", choices=["league"])
     pick.add_argument("--team", nargs="+", metavar="champion", help="allies to fit in with")
+
+    stadium = commands.add_parser("stadium", help="plan an Overwatch Stadium round")
+    stadium.add_argument("hero", help="who you play")
+    stadium.add_argument("--enemy", nargs="+", required=True, metavar="hero")
+    stadium.add_argument("--ally", nargs="+", default=[], metavar="hero")
+    stadium.add_argument("--cash", type=int, default=STARTING_CASH, help="what you can spend")
+    stadium.add_argument("--item", nargs="+", default=[], help="items you own")
+    stadium.add_argument("--power", nargs="+", default=[], help="powers you have")
+    stadium.add_argument("--won", type=int, default=0, help="rounds won so far")
+    stadium.add_argument("--lost", type=int, default=0, help="rounds lost so far")
+    stadium.add_argument(
+        "--problem",
+        nargs="+",
+        default=[],
+        choices=PROBLEMS,
+        metavar="problem",
+        help=f"what is going wrong: {', '.join(PROBLEMS)}",
+    )
+    stadium.add_argument("--killed-by", nargs="+", default=[], metavar="hero")
+    stadium.add_argument("--log", choices=["win", "loss"], help="save how the round went instead")
+    stadium.add_argument("--note", default="", help="a short note to save with --log")
 
     commands.add_parser("history", help="list reviewed matches")
     commands.add_parser("agents", help="list the agents and their status")

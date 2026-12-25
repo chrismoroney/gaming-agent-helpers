@@ -9,6 +9,7 @@ overlays, and no reading game memory.
 | Patch impact | Working (League, Valorant, Overwatch, Deadlock) | Shows what a patch changes, starting with your characters |
 | VOD review | Planned | Finds moments to rewatch in your own recordings |
 | Draft coach | Working (League jungle) | Suggests new junglers that suit how you like to play |
+| Stadium coach | Working (Overwatch: Winston, D.Va, Ramattra, Sigma) | Plans powers and items around both teams, the score and your feedback |
 | Matchup tutor | Planned | Quizzes you on abilities and your hardest matchups |
 
 ## Set up
@@ -55,6 +56,21 @@ tgc pick league --team Jinx Lulu Ornn  # practise drafting around allies
 Style fit, your results and draft fit are scored separately, using plain code. Champions on your
 roster are left out.
 
+## Plan a Stadium round
+
+```bash
+tgc stadium Winston --enemy Reinhardt Brigitte Juno --ally Tracer Ana --cash 10000
+# After a bad round, say what went wrong:
+tgc stadium Winston --enemy Reinhardt Brigitte Juno --cash 9000 --lost 1 \
+  --item "Repulsion Greaves" --problem stunned --killed-by Brigitte
+# Save how it went, for next time:
+tgc stadium Winston --enemy Reinhardt Brigitte Juno --log loss --problem stunned
+```
+
+There are no fixed builds. Each enemy, enemy pairing, teammate and problem adds weight to a list of
+needs, and the coach picks what covers them best for your cash. It's easier through Claude Code,
+where you can describe the match in your own words.
+
 ## Ask Claude Code
 
 The repo includes an MCP server, so Claude Code can use your roster, patch notes and match history
@@ -80,6 +96,8 @@ setx TGC_VENV_BIN Scripts
 | `get_patch_notes` | Shows changes to your characters, or one section in full |
 | `set_league_style` | Saves your play style quiz answers |
 | `suggest_junglers` | Suggests three new junglers, with reasons |
+| `plan_stadium_round` | Plans an Overwatch Stadium round for your matchup |
+| `log_stadium_round` | Saves how a round went, for later plans |
 | `get_match_history` | Lists reviewed matches, with full reports if asked |
 
 What these tools return becomes part of your Claude conversation. Match history leaves out player
@@ -133,6 +151,8 @@ names or Steam IDs. API usage is billed to your key.
   something to rewatch, not proof of a mistake.
 - Champion picks show how a jungler plays, not how strong it is this patch. Only 15 have a source
   for whether they gank or farm, and some of those guides are from 2024. The rest score neutral.
+- Stadium advice is reasoning about each matchup, not measured win rates. Costs and effects are kept
+  by hand, so a new patch can make them wrong until the data file is updated.
 - Your results stay empty for League until match import exists.
 - Only standard 6v6 Deadlock matches are supported.
 
