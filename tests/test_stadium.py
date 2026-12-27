@@ -1,3 +1,4 @@
+import random
 from dataclasses import replace
 
 import pytest
@@ -5,7 +6,17 @@ import pytest
 from team_game_coach.agents.stadium_coach import advise, record
 from team_game_coach.cli import main
 from team_game_coach.core.memory import Memory
-from team_game_coach.core.stadium import NEEDS, PROBLEMS, Situation, StadiumError, load, plan
+from team_game_coach.core.stadium import (
+    NEEDS,
+    PROBLEMS,
+    ROLES,
+    Situation,
+    StadiumError,
+    choose_style,
+    load,
+    note_on,
+    plan,
+)
 
 BRIG_JUNO = Situation("Winston", ["Reinhardt", "Brigitte", "Juno"], cash=10_000)
 LUCIO_MERCY = Situation("Winston", ["Reinhardt", "Lúcio", "Mercy"], cash=10_000)
@@ -37,6 +48,40 @@ def test_data_is_consistent():
         used = {s for p in kit["powers"] for s in p["styles"]}
         used |= {s for i in data["items"] if i.get("hero") == hero for s in i.get("styles", [])}
         assert used == set(kit["styles"])
+        assert len(kit["styles"]) >= 2 and len(kit["powers"]) >= 10
+    assert set(data["heroes"]) == set(people)
+    assert all(p["note"] and p["note_back"] for p in people.values())
+
+
+def test_every_way_to_play_comes_up():
+    """Each style has to be the answer to some team, or it is dead weight."""
+    people = load()["opponents"]
+    by_role = {r: [n for n, p in people.items() if p["role"] == r] for r in ROLES}
+    dice = random.Random(1)
+    teams = [
+        [
+            dice.choice(by_role["tank"]),
+            *dice.sample(by_role["damage"], 2),
+            *dice.sample(by_role["support"], 2),
+        ]
+        for _ in range(150)
+    ]
+    for hero, kit in load()["heroes"].items():
+        chosen = {choose_style(Situation(hero, team)) for team in teams}
+        assert chosen == set(kit["styles"]), hero
+
+
+def test_roles_shop_differently():
+    team = ["Reinhardt", "Genji", "Ashe", "Ana", "Lúcio"]
+    ana, ashe = plan(Situation("Ana", team)), plan(Situation("Ashe", team))
+    assert "heal" in ana.needs.weight and "heal" not in ashe.needs.weight
+    assert "escape" in ashe.needs.weight  # Genji can jump her
+    assert "escape" not in plan(Situation("Sigma", team)).needs.weight
+    for hero, person in load()["opponents"].items():
+        healing = {i["name"] for i in load()["items"] if i.get("role") == "support"}
+        bought = names(plan(Situation(hero, team, cash=80_000)).buy)
+        assert person["role"] == "support" or not healing & set(bought)
+    assert note_on("Reaper", "Ana") != note_on("Reaper", "Winston")
 
 
 def test_supports_change_the_plan_even_with_the_same_tank():
@@ -99,9 +144,7 @@ def test_powers_already_taken_hold_the_plan():
 @pytest.mark.parametrize(
     "change, message",
     [
-        ({"hero": "Reinhardt"}, "no plan for playing"),
         ({"hero": "D.Mon"}, "D.Mon"),
-        ({"enemies": []}, "at least one"),
         ({"killed_by": ["Ana"]}, "not on the enemy team"),
         ({"items": ["Plot Armor"]}, "item"),
         ({"problems": ["lag"]}, "lag"),
@@ -135,5 +178,7 @@ def test_cli(tmp_path, capsys):
     assert main([*db, *team, "--log", "loss", "--note", "slept"]) == 0
     assert main([*db, *team]) == 0
     assert "slept" in capsys.readouterr().out
-    assert main([*db, "stadium", "Ana", "--enemy", "Rein"]) == 1
-    assert "no plan for playing Ana" in capsys.readouterr().err
+    assert main([*db, "stadium", "Ana"]) == 0
+    assert "general plan" in capsys.readouterr().out
+    assert main([*db, "stadium", "Ana", "--log", "win"]) == 1
+    assert "Add --enemy" in capsys.readouterr().err

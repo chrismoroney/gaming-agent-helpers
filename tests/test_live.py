@@ -136,7 +136,7 @@ def test_a_whole_match(db):
     after = session.say("eleven thousand")
     assert "Buy" in after["reply"] and after["match"]["cash"] == 11_000
 
-    session.say("I kept getting stunned")
+    after = session.say("I kept getting stunned")  # which can change the plan
     (played,) = saved(db)
     assert not played.won and played.problems == ["stunned"]
     assert set(played.items) == set(bought["match"]["items"])  # not what was bought after
@@ -164,6 +164,53 @@ def test_questions_do_not_change_the_match(db):
     assert "Buy" in session.say("what should I buy")["reply"]
     assert "didn't catch" in session.say("lovely weather")["reply"]
     assert session.view()["match"] == before
+
+
+@pytest.mark.parametrize("hero", load()["heroes"])
+def test_any_hero_can_be_played(db, hero):
+    session = Session(db)
+    first = session.say(f"I'm playing {hero}")
+    assert first["match"]["hero"] == hero and first["plan"]["powers"]
+    assert "Who are you against" in first["reply"]
+    team = session.say("Reinhardt Reaper Ashe Brig and Juno")
+    assert len(team["match"]["enemies"]) == 5 and team["plan"]["notes"]
+
+
+@pytest.mark.parametrize("hero", load()["heroes"])
+def test_every_item_and_power_can_be_said(hero):
+    data = load()
+    match = Match(hero, READY.enemies, cash=50_000)
+    for power in data["heroes"][hero]["powers"]:
+        assert hear(match, f"I took {power['name']}").match.powers == (power["name"],)
+    for item in data["items"]:
+        if item.get("hero") == hero:
+            assert hear(match, f"I bought {item['name']}").match.items == (item["name"],)
+
+
+def test_asking_about_anyone(db):
+    session = Session(db)
+    before = session.say(INTRO)["match"]
+    assert "On Ana: " in session.say("what should I get on Ana")["reply"]
+    assert "On Reaper: " in session.say("what should I get on Reaper")["reply"]  # even an enemy
+    assert "On Genji: " in session.say("how do I play Genji")["reply"]
+    assert "bounce" in session.say("what does lightning rod do")["reply"]
+    assert "power for Cassidy" in session.say("what is dead man walkin")["reply"]
+    assert "He" in session.say("tell me about Reaper")["reply"]  # an enemy, so how to face him
+    assert session.view()["match"] == before
+
+
+@pytest.mark.parametrize("hero", load()["heroes"])
+@pytest.mark.parametrize(
+    "said",
+    [
+        "I have extra cash and a second ultimate charge",
+        "we got pushed and they have the high ground",
+        "I got caught out of position with no healing",
+    ],
+)
+def test_talk_is_not_shopping(hero, said):
+    heard = hear(Match(hero, READY.enemies), said).match
+    assert heard.items == () and heard.powers == ()
 
 
 def test_server_only_answers_this_computer(db):

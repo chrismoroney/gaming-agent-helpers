@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import replace
 
 from ..core.memory import Memory, StadiumRound
-from ..core.stadium import NEEDS, Choice, Needs, Plan, Situation, load, plan, resolve
+from ..core.stadium import NEEDS, Choice, Needs, Plan, Situation, load, note_on, plan, resolve
 
 STATUS = "working"
 SUMMARY = "Plans Overwatch Stadium powers and items around both teams"
@@ -25,8 +25,8 @@ def advise(memory: Memory, situation: Situation) -> str:
     s, result, past = think(memory, situation)
     data = load()
     kit = data["heroes"][s.hero]
-    versus = ", ".join(s.enemies)
-    lines = [f"# {s.hero} into {versus}", ""]
+    versus = f" into {', '.join(s.enemies)}" if s.enemies else ""
+    lines = [f"# {s.hero}{versus}", ""]
     lines.append(f"**Plan: {result.style}.** {kit['styles'][result.style]['plan']}.")
     if s.won != s.lost:
         lines.append(
@@ -35,7 +35,8 @@ def advise(memory: Memory, situation: Situation) -> str:
             else f"You're behind {s.won}–{s.lost}, so this changes more to answer them."
         )
 
-    lines += ["", "## What this match asks for", ""]
+    if result.top_needs or result.combos:
+        lines += ["", "## What this match asks for", ""]
     for need in result.top_needs:
         because = ", ".join(result.needs.reasons(need))
         lines.append(f"- {NEEDS[need].capitalize()} ({because})")
@@ -58,8 +59,11 @@ def advise(memory: Memory, situation: Situation) -> str:
     lines.append(f"- Left over: {result.cash_left:,}")
     lines += [_line(c, result.needs, "Later: ") for c in result.save_for]
 
-    lines += ["", "## Enemies, easiest to kill first", ""]
-    lines += [f"- **{n}:** {data['opponents'][n]['note']}." for n in result.targets]
+    if result.targets:
+        lines += ["", "## Enemies, easiest to kill first", ""]
+        lines += [f"- **{n}:** {note_on(n, s.hero)}." for n in result.targets]
+    else:
+        lines += ["", "This is a general plan. It gets much better with the enemy team."]
     if past:
         lines += ["", "## Your earlier rounds against similar teams", ""]
         lines += [_recall(r) for r in past]
@@ -84,8 +88,22 @@ def aloud(result: Plan) -> str:
         parts.append(f"If you have a power pick, take {result.powers[0].name}.")
     if result.save_for:
         parts.append(f"Next, save for {result.save_for[0].name}.")
-    parts.append(f"Go for {result.targets[0]} first.")
+    if result.targets:
+        parts.append(f"Go for {result.targets[0]} first.")
     return " ".join(parts)
+
+
+def explain(name: str) -> str:
+    """What an item or power does, for a quick question."""
+    data = load()
+    for item in data["items"]:
+        if item["name"] == name:
+            whose = f" for {item['hero']}" if "hero" in item else ""
+            return f"{name}, an item{whose}, costs {item['cost']:,}: {item['gives']}."
+    hero, power = next(
+        (h, p) for h, kit in data["heroes"].items() for p in kit["powers"] if p["name"] == name
+    )
+    return f"{name}, a power for {hero}: {power['gives']}."
 
 
 def _spoken(choices: list[Choice]) -> str:

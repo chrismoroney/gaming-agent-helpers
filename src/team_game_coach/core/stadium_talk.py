@@ -15,6 +15,7 @@ from difflib import SequenceMatcher
 from .stadium import STARTING_CASH, load
 
 TEAM = 5
+LONGEST_GEAR = 5  # words in the longest item or power name
 
 # Nicknames, and what speech recognition tends to write instead of the name.
 SOUNDS_LIKE = {
@@ -112,6 +113,17 @@ WON_LOST = re.compile(r"\bwon (\d) (?:and )?(?:we )?lost (\d)\b")
 WIN = re.compile(r"\b(won|we win|we one|thats a win|round win)\b")
 LOSS = re.compile(r"\b(lost|we lose|thats a loss|round loss)\b")
 BUY = re.compile(r"\b(bought|buy|buying|got|picked|took|taking|take|grabbed|have|own)\b")
+# One word of a longer name is only enough with these. "I have extra cash" isn't Extra Charge.
+SHOPPED = re.compile(r"\b(bought|buying|picked|took|taking|grabbed|sold|sell|selling)\b")
+TOO_COMMON = set(
+    "control damage double friendly ground healing second shield target ultimate".split()
+)
+WHAT_IS = re.compile(r"^(what (does|do|is|are)|whats|explain|tell me about|how does)\b")
+BUILD_AS = re.compile(r"\b(what|whats|how|which|best)\b.*\b(on|as|playing)$")
+BUILD_FOR = re.compile(
+    r"\b(what|whats|how|which|best)\b.*\b(on|as|for|playing)$|\bhow (do|should|to|would)"
+    r"( i| you)? play$|^(tell me about|what about)$"
+)
 SELL = re.compile(r"\b(sold|sell|selling|remove|undo)\b")
 ALL_BOUGHT = re.compile(
     r"\b(bought|got|grabbed) (it|that|them|those|all|everything)\b|^(all )?(done|bought)$"
@@ -138,8 +150,8 @@ class Heard:
     """What an update meant. `match` is the new state, and `action` is anything beyond that."""
 
     match: Match
-    action: str = ""  # reset, undo, again, focus, tip, bought_all
-    about: str = ""  # the hero a tip is wanted on
+    action: str = ""  # reset, undo, again, focus, tip, build, explain, bought_all
+    about: str = ""  # the hero, item or power asked about
     round_won: bool | None = None
     new_cash: bool = False
     power_taken: bool = False
@@ -227,11 +239,18 @@ def hear(match: Match, text: str, waiting_for: str = "") -> Heard:
     if UNDO.search(said):
         return Heard(match, "undo")
 
+    if WHAT_IS.search(said) and (asked := _asked_about(match, tokens)):
+        return Heard(match, "explain", about=asked)
     gear, tokens = _gear(match, tokens)
     heroes = _heroes(tokens)
     if FOCUS.search(said):
         return Heard(match, "focus")
-    if ASKING.search(said) and heroes:
+    if heroes and match.hero:
+        # "Get for Genji" may be about facing him if he's an enemy, but "get on Genji" can't be.
+        asks = BUILD_AS if heroes[0].name in match.enemies else BUILD_FOR
+        if asks.search(" ".join(tokens[: heroes[0].start])):
+            return Heard(match, "build", about=heroes[0].name)
+    if (ASKING.search(said) or WHAT_IS.search(said)) and heroes and match.hero:
         return Heard(match, "tip", about=heroes[0].name)
 
     _score(heard, said)
@@ -255,13 +274,17 @@ def _joined(name: str) -> str:
     return "".join(words(name))
 
 
-def _heroes(tokens: list[str]) -> list[_Mention]:
+def _hero_names() -> dict[str, str]:
     names = {}
     for hero in load()["opponents"]:
         names[_joined(hero)] = hero
         for other in SOUNDS_LIKE.get(hero, "").split():
             names[other] = hero
-    return _find(tokens, names, longest=3)
+    return names
+
+
+def _heroes(tokens: list[str]) -> list[_Mention]:
+    return _find(tokens, _hero_names(), longest=3)
 
 
 def _gear(match: Match, tokens: list[str]) -> tuple[list[_Mention], list[str]]:
@@ -269,24 +292,53 @@ def _gear(match: Match, tokens: list[str]) -> tuple[list[_Mention], list[str]]:
     said = " ".join(tokens)
     if not match.hero or not (BUY.search(said) or SELL.search(said)):
         return [], tokens
-    options = [i["name"] for i in load()["items"] if i.get("hero", match.hero) == match.hero]
-    options += [p["name"] for p in load()["heroes"][match.hero]["powers"]]
-    names = {_joined(o): o for o in options}
-    parts: dict[str, list[str]] = {}
-    for option in options:
-        for word in words(option):
-            parts.setdefault(word, []).append(option)
-    # One word is enough if no other option has it, such as "greaves".
-    people = {w for hero in load()["opponents"] for w in words(hero)}
-    names |= {w: o[0] for w, o in parts.items() if len(w) >= 6 and len(o) == 1 and w not in people}
-    found = _find(tokens, names, longest=4)
+    names = _gear_names(match.hero, shortcuts=bool(SHOPPED.search(said)))
+    found = _find(tokens, names, LONGEST_GEAR, avoid=_not_gear())
+    if not found and (last := SHOPPED.search(said)):  # "took On Me", all everyday words
+        start = len(said[: last.end()].split())
+        if name := names.get("".join(tokens[start:])):
+            found = [_Mention(start, len(tokens), name)]
     left = list(tokens)
     for mention in found:
         left[mention.start : mention.end] = [""] * (mention.end - mention.start)
     return found, left
 
 
-def _find(tokens: list[str], names: dict[str, str], longest: int) -> list[_Mention]:
+def _not_gear() -> set[str]:
+    return TOO_COMMON | set(_hero_names())
+
+
+def _gear_names(hero: str, shortcuts: bool) -> dict[str, str]:
+    options = [i["name"] for i in load()["items"] if i.get("hero", hero) == hero]
+    options += [p["name"] for p in load()["heroes"][hero]["powers"]]
+    names = {_joined(o): o for o in options}
+    if shortcuts:  # one word is enough if no other option has it, such as "greaves"
+        parts: dict[str, list[str]] = {}
+        for option in options:
+            for word in words(option):
+                parts.setdefault(word, []).append(option)
+        skip = TOO_COMMON | {w for person in load()["opponents"] for w in words(person)}
+        names |= {w: o[0] for w, o in parts.items() if len(w) >= 6 and len(o) == 1} | names
+        names = {w: o for w, o in names.items() if w not in skip}
+    return names
+
+
+def _asked_about(match: Match, tokens: list[str]) -> str:
+    """The item or power in a question. The player's own hero comes first, then everyone's."""
+    mine = _gear_names(match.hero, shortcuts=True) if match.hero else {}
+    if found := _find(tokens, mine, LONGEST_GEAR, avoid=_not_gear()):
+        return found[0].name
+    everything: dict[str, str] = {}
+    for hero in load()["heroes"]:
+        everything |= _gear_names(hero, shortcuts=False)
+    found = _find(tokens, everything, LONGEST_GEAR, avoid=_not_gear())
+    return found[0].name if found else ""
+
+
+def _find(
+    tokens: list[str], names: dict[str, str], longest: int, avoid: Iterable[str] = ()
+) -> list[_Mention]:
+    """Every name in the text. Words in `avoid` mean something else, so they are never guesses."""
     found = []
     i = 0
     while i < len(tokens):
@@ -299,7 +351,8 @@ def _find(tokens: list[str], names: dict[str, str], longest: int) -> list[_Menti
         )
         if not name:
             size, name = next(
-                ((n, hit) for n in sizes if (hit := _guess(tokens[i : i + n], names))), (1, None)
+                ((n, hit) for n in sizes if (hit := _guess(tokens[i : i + n], names, avoid))),
+                (1, None),
             )
         if name and tokens[i]:
             found.append(_Mention(i, i + size, name))
@@ -311,10 +364,10 @@ def _known(heard: str, names: dict[str, str]) -> str | None:
     return names.get(heard) or names.get(heard.removesuffix("s"))
 
 
-def _guess(tokens: list[str], names: dict[str, str]) -> str | None:
+def _guess(tokens: list[str], names: dict[str, str], avoid: Iterable[str]) -> str | None:
     """The closest name, unless a word in here already means something by itself."""
     heard = "".join(tokens)
-    if len(heard) < 6 or any(t in PLAIN_WORDS or _known(t, names) for t in tokens):
+    if len(heard) < 6 or any(t in PLAIN_WORDS or t in avoid or _known(t, names) for t in tokens):
         return None
     close = {n: SequenceMatcher(None, heard, n).ratio() for n in names if len(n) >= 6}
     best = max(close, key=close.__getitem__, default="")
@@ -376,10 +429,7 @@ def _marker(before: str) -> str:
 def _put(heard: Heard, group: str, names: list[str]) -> None:
     m = heard.match
     if group == "hero":
-        if names[0] not in load()["heroes"]:
-            playable = ", ".join(load()["heroes"])
-            heard.warnings.append(f"I can't plan for {names[0]} yet, only {playable}.")
-        elif names[0] != m.hero:
+        if names[0] != m.hero:
             heard.match = replace(m, hero=names[0], items=(), powers=())
     elif group == "remove":
         heard.match = replace(

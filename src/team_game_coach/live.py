@@ -16,7 +16,7 @@ from typing import Any
 
 from .agents import stadium_coach
 from .core.memory import Memory
-from .core.stadium import Choice, Plan, Situation, StadiumError, load
+from .core.stadium import Choice, Plan, Situation, StadiumError, load, note_on
 from .core.stadium_talk import Heard, Match, hear
 
 PORT = 8765
@@ -65,9 +65,16 @@ class Session:
             self._go(Moment())
             return "New match. Who are you playing?"
         if heard.action == "tip":
-            return f"{load()['opponents'][heard.about]['note']}."
+            return f"{note_on(heard.about, now.match.hero)}."
+        if heard.action == "explain":
+            return stadium_coach.explain(heard.about)
+        if heard.action == "build":
+            other = Situation(heard.about, list(now.match.enemies), cash=now.match.cash)
+            result = stadium_coach.think(memory, other)[1]
+            return f"On {heard.about}: {stadium_coach.aloud(result)}"
         if heard.action == "focus":
-            return f"Go for {now.plan.targets[0]} first." if now.plan else self._question(now)
+            known = now.plan and now.plan.targets
+            return f"Go for {known[0]} first." if known else self._question(now)
         if heard.action == "again":
             if not now.plan or now.needs_cash:
                 return self._question(now)
@@ -94,7 +101,7 @@ class Session:
 
         needs_cash = not heard.new_cash and (heard.round_won is not None or now.needs_cash)
         plan = None
-        if match.hero and match.enemies:
+        if match.hero:
             plan = stadium_coach.think(memory, _situation(match))[1]
         waiting = "" if match.hero and match.enemies else "enemies" if match.hero else "hero"
         self._go(Moment(match, plan, waiting, needs_cash, saved))
@@ -102,7 +109,9 @@ class Session:
         said = list(heard.warnings)
         if heard.round_won is not None:
             said.append(f"{'Nice' if heard.round_won else 'Okay'}, {match.won} {match.lost}.")
-        if waiting or needs_cash:
+        if waiting == "enemies" and match.hero != now.match.hero:  # something to start with
+            said.append(f"{match.hero}. {stadium_coach.aloud(plan)} Who are you against?")
+        elif waiting or needs_cash:
             said.append(self._question(self._now))
         elif heard.bought and not heard.new_cash:
             said.append(f"Got it. {match.cash:,} left.")
@@ -124,7 +133,7 @@ class Session:
             power = now.plan.powers[0].name
             match = Match(**{**asdict(match), "powers": (*now.match.powers, power)})
             said.append(f"{power} added.")
-        self._go(Moment(match, now.plan, "", False, now.round))
+        self._go(Moment(match, now.plan, now.waiting_for, False, now.round))
         return " ".join(["Got it.", *said, "Good luck."])
 
     def _go(self, moment: Moment) -> None:
@@ -157,6 +166,7 @@ class Session:
             "match": asdict(now.match),
             "asking": bool(now.waiting_for or now.needs_cash),
             "plan": None,
+            "heroes": sorted(load()["heroes"]),
         }
         if now.plan and not now.needs_cash:
             kit = load()["heroes"][now.match.hero]
@@ -168,7 +178,7 @@ class Session:
                 "later": [_card(c) for c in now.plan.save_for],
                 "notes": [
                     *now.plan.combos,
-                    *(f"{n}: {load()['opponents'][n]['note']}" for n in now.plan.targets),
+                    *(f"{n}: {note_on(n, now.match.hero)}" for n in now.plan.targets),
                 ],
             }
         return view

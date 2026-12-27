@@ -15,7 +15,7 @@
   h2 { font-size: 15px; margin: 0 0 8px; color: var(--dim); font-weight: 600; }
   #score { font-size: 28px; font-weight: 700; margin-left: auto; font-variant-numeric: tabular-nums; }
   #cash { font-size: 28px; font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; }
-  button, input[type=text] { font: inherit; color: inherit; background: var(--panel);
+  button, select, input[type=text] { font: inherit; color: inherit; background: var(--panel);
     border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; }
   button { cursor: pointer; }
   button:hover { border-color: var(--dim); }
@@ -46,6 +46,7 @@
 <header>
   <h1>Stadium coach</h1>
   <button id="mic" aria-pressed="false">Start listening</button>
+  <label>Playing <select id="hero"><option value="">Pick a hero</option></select></label>
   <label><input type="checkbox" id="wake" checked> Only answer after “Coach”</label>
   <label><input type="checkbox" id="voice" checked> Speak answers</label>
   <span id="score" aria-label="Rounds won and lost">0–0</span>
@@ -79,6 +80,8 @@
         <li>“Coach, we lost, I have nine thousand, Reaper keeps killing me”</li>
         <li>“Coach, bought it” or “Coach, I bought Smart Armor”</li>
         <li>“Coach, how do I play into Brig?”</li>
+        <li>“Coach, what should I get on Ana?”</li>
+        <li>“Coach, what does Lightning Rod do?”</li>
       </ul>
       <p class="note">Your browser turns speech into text, and may send the audio to its maker
         (Google for Chrome, Apple for Safari) to do it. Nothing else leaves this computer.</p>
@@ -100,6 +103,11 @@ function show(state) {
   if (state.reply) $("reply").textContent = state.reply;
   $("score").textContent = `${match.won}–${match.lost}`;
   $("cash").textContent = match.cash.toLocaleString();
+
+  if ($("hero").options.length < 2) {
+    for (const name of state.heroes) $("hero").append(new Option(name, name));
+  }
+  $("hero").value = match.hero;
 
   const teams = $("teams");
   teams.replaceChildren();
@@ -150,6 +158,7 @@ function show(state) {
   notes.append(el("h2", "How to play it"));
   const ul = el("ul");
   for (const note of plan.notes) ul.append(el("li", `${note}.`));
+  if (!plan.notes.length) ul.append(el("li", "Say who you're against for a plan that fits them."));
   notes.append(ul);
   box.append(notes);
 }
@@ -264,6 +273,7 @@ if (ear) {
   $("mic").textContent = "Voice needs Chrome, Edge or Safari";
 }
 
+$("hero").onchange = () => { if ($("hero").value) say(`I'm playing ${$("hero").value}`); };
 document.querySelectorAll("[data-say]").forEach((b) => { b.onclick = () => say(b.dataset.say); });
 $("type").onsubmit = (event) => {
   event.preventDefault();

@@ -17,6 +17,10 @@ from typing import Any
 DATA_FILE = Path(__file__).parents[1] / "reference" / "overwatch_stadium.json"
 SLOTS = 6
 STARTING_CASH = 3500
+USUAL_PICK = 0.6  # how easy the easiest kill on a team tends to be
+MAIN_STYLE = 0.05  # head start for the way a hero is mostly played, which is listed first
+HEAL_DUTY = 1.0  # how much every support owes its team in healing
+OWN_ITEM = 0.03  # per 1,000 cash: hero items do more for that hero than their tags can say
 
 NEEDS = {
     "weapon": "weapon damage",
@@ -27,6 +31,8 @@ NEEDS = {
     "tough": "staying alive",
     "self_heal": "healing yourself",
     "protect": "protecting teammates",
+    "heal": "healing your team",
+    "escape": "getting away from divers",
     "catch": "catching slippery targets",
     "reach_air": "dealing with fliers",
     "keep_distance": "keeping brawlers off you",
@@ -69,6 +75,15 @@ NICKNAMES = {
     "queen": "Junker Queen",
     "monke": "Winston",
     "zen": "Zenyatta",
+}
+
+
+# How each role splits its cash: how much it answers enemy tanks and everyone else, how tough it has
+# to be, and how much goes into its own plan. A tank stands in front, so it answers the enemy most.
+ROLES = {
+    "tank": {"tanks": 1.25, "others": 0.8, "tough": 1.6, "own": 1.7},
+    "damage": {"tanks": 0.5, "others": 0.6, "tough": 0.9, "own": 3.6},
+    "support": {"tanks": 0.5, "others": 0.6, "tough": 1.0, "own": 3.0},
 }
 
 
@@ -157,12 +172,6 @@ def resolve(s: Situation) -> Situation:
     data = load()
     heroes = list(data["opponents"])
     hero = match(s.hero, heroes, "Stadium hero")
-    if hero not in data["heroes"]:
-        raise StadiumError(
-            f"There is no plan for playing {hero} yet. Supported: {', '.join(data['heroes'])}."
-        )
-    if not s.enemies:
-        raise StadiumError("Name at least one enemy, and ideally all five.")
     if min(s.cash, s.won, s.lost) < 0:
         raise StadiumError("Cash and rounds can't be negative.")
     unknown = [p for p in [*s.problems, *s.past_problems] if p not in PROBLEMS]
@@ -193,6 +202,13 @@ def resolve(s: Situation) -> Situation:
     )
 
 
+def note_on(enemy: str, hero: str) -> str:
+    """How to play against an enemy, for whoever is asking."""
+    person = load()["opponents"][enemy]
+    in_front = not hero or load()["opponents"][hero]["role"] == "tank"
+    return person["note" if in_front else "note_back"]
+
+
 def _unique(names: Any) -> list[str]:
     return list(dict.fromkeys(names))
 
@@ -201,14 +217,12 @@ def plan(situation: Situation) -> Plan:
     s = resolve(situation)
     kit = load()["heroes"][s.hero]
     needs, combos, picks = _read(s)
-    for need in kit["ignores"]:
-        needs.weight.pop(need, None)
-
-    style = _style(s, kit, needs, max(picks.values()))
+    style = _style(s, kit, needs, max(picks.values(), default=USUAL_PICK))
     # Ahead, lean into the plan that is working. Behind, answer the enemy harder instead.
     lead = max(-2, min(2, s.won - s.lost))
+    own = ROLES[load()["opponents"][s.hero]["role"]]["own"]
     for need, amount in kit["styles"][style]["wants"].items():
-        needs.add(need, amount * (1.7 + 0.15 * lead), f"your {style} plan")
+        needs.add(need, amount * (own + 0.15 * lead), f"your {style} plan")
 
     taken = [p for p in kit["powers"] if p["name"] in s.powers]
     open_powers = [p for p in kit["powers"] if p["name"] not in s.powers]
@@ -251,22 +265,31 @@ def plan(situation: Situation) -> Plan:
     )
 
 
+def choose_style(situation: Situation) -> str:
+    """Just the way to play, without the shopping."""
+    s = resolve(situation)
+    needs, _, picks = _read(s)
+    kit = load()["heroes"][s.hero]
+    return _style(s, kit, needs, max(picks.values(), default=USUAL_PICK))
+
+
 def _read(s: Situation) -> tuple[Needs, list[str], dict[str, float]]:
     """What this match demands, what the enemy pairings mean, and who is easiest to kill."""
     people = load()["opponents"]
     needs = Needs()
-    needs.add("tough", 1.6, "you are the tank")
+    role = people[s.hero]["role"]
+    needs.add("tough", ROLES[role]["tough"], f"you play {role}")
     picks = {}
     harder = 1 + 0.1 * max(0, min(2, s.lost - s.won))
     for name in s.enemies:
         enemy = people[name]
         picks[name] = enemy["pick"]
-        scale = harder * (1.25 if enemy["role"] == "tank" else 0.8)
+        scale = harder
         if name in s.killed_by:
             scale *= 1.75
         if enemy["role"] == "tank" and "losing_tank_duel" in s.problems:
             scale *= 1.4
-        for need, amount in enemy["threats"].items():
+        for need, amount in _threats(s.hero, name).items():
             needs.add(need, amount * scale, name)
 
     combos = []
@@ -286,6 +309,10 @@ def _read(s: Situation) -> tuple[Needs, list[str], dict[str, float]]:
 
     healers = [n for n in s.allies if people[n].get("heal")]
     healing = sum(people[n]["heal"] for n in healers)
+    if role == "support":
+        needs.add("heal", HEAL_DUTY, "you keep your team alive")
+        if healers and healing < 0.6:
+            needs.add("heal", 0.4, f"{healers[0]} heals lightly")
     if len(healers) >= 2 and healing < 1.0:
         needs.add("self_heal", 0.6, f"{' and '.join(healers)} heal lightly")
     if "Ana" in s.allies:
@@ -301,27 +328,74 @@ def _read(s: Situation) -> tuple[Needs, list[str], dict[str, float]]:
     for problem in s.problems:
         for need, amount in PROBLEMS[problem].items():
             needs.add(need, amount, f"you said: {problem.replace('_', ' ')}")
+        if problem == "team_dies_first" and role == "support":
+            needs.add("heal", 0.7, "you said: team dies first")
     for problem in s.past_problems:
         for need, amount in PROBLEMS[problem].items():
             needs.add(need, 0.4 * amount, f"earlier loss: {problem.replace('_', ' ')}")
+    for need in load()["heroes"][s.hero]["ignores"]:
+        needs.weight.pop(need, None)
     return needs, combos, picks
 
 
+@cache
+def _threats(hero: str, enemy: str) -> dict[str, float]:
+    """What one enemy demands of whoever plays this hero."""
+    people = load()["opponents"]
+    me, them = people[hero], people[enemy]
+    scale = ROLES[me["role"]]["tanks" if them["role"] == "tank" else "others"]
+    found = {need: amount * scale for need, amount in them["threats"].items()}
+    if me["role"] == "damage" and "protect" in found:
+        found["protect"] *= 0.5  # mostly the tank's and supports' job
+    if me["role"] != "tank":
+        if me["shape"] == "poke":  # already far away
+            found |= {n: found[n] * 0.5 for n in ("keep_distance", "anchor") if n in found}
+            if them["shape"] == "brawl" and "cc_guard" in found:
+                found["cc_guard"] *= 0.5
+        if them["shape"] == "dive":
+            found["escape"] = 0.75 * scale
+    return found
+
+
+@cache
+def _usual(hero: str, role: str) -> dict[str, float]:
+    """What an average enemy of this role demands."""
+    peers = [n for n, p in load()["opponents"].items() if p["role"] == role]
+    total: dict[str, float] = defaultdict(float)
+    for peer in peers:
+        for need, amount in _threats(hero, peer).items():
+            total[need] += amount / len(peers)
+    return total
+
+
 def _style(s: Situation, kit: dict[str, Any], needs: Needs, pick: float) -> str:
+    """The style this team rewards more than a usual team would."""
+    people = load()["opponents"]
+    usual: dict[str, float] = defaultdict(float)
+    if people[s.hero]["role"] == "support":
+        usual["heal"] = HEAL_DUTY
+    for enemy in s.enemies:
+        for need, amount in _usual(s.hero, people[enemy]["role"]).items():
+            usual[need] += amount
+
     def score(name: str) -> float:
         into = kit["styles"][name]["into"]
-        fit = sum(w * needs.weight.get(n, 0) for n, w in into.items() if n != "pick")
-        fit += into.get("pick", 0) * pick
+        fit = sum(w * (needs.weight.get(n, 0) - usual[n]) for n, w in into.items() if n != "pick")
+        fit += into.get("pick", 0) * (pick - USUAL_PICK)
+        lead = MAIN_STYLE if name == next(iter(kit["styles"])) else 0
         owned = sum(name in p["styles"] for p in kit["powers"] if p["name"] in s.powers)
         return (
-            fit / sum(w for w in into.values() if w > 0) + 0.4 * owned
+            fit / sum(w for w in into.values() if w > 0) + lead + 0.4 * owned
         )  # powers can't be swapped later
 
     return max(kit["styles"], key=score)
 
 
 def _items(hero: str) -> list[dict[str, Any]]:
-    return [i for i in load()["items"] if i.get("hero", hero) == hero]
+    role = load()["opponents"][hero]["role"]
+    return [
+        i for i in load()["items"] if i.get("hero", hero) == hero and i.get("role", role) == role
+    ]
 
 
 def _value(needs: Needs, options: list[dict[str, Any]]) -> float:
@@ -348,25 +422,33 @@ def _shop(
 ) -> list[dict[str, Any]]:
     """The best set of items for the budget, found by growing the most promising sets."""
 
-    def score(chosen: tuple[int, ...]) -> float:
-        kept = sum(shop[i]["name"] in owned for i in chosen)
-        return _value(needs, [*base, *(shop[i] for i in chosen)]) + loyalty * kept
+    weights = [w for w in needs.weight.values() if w > 0]
+    place = {need: k for k, need in enumerate(n for n, w in needs.weight.items() if w > 0)}
+    tags = [[(place[t], v) for t, v in i["tags"].items() if t in place] for i in shop]
+    extra = [
+        loyalty * (i["name"] in owned) + OWN_ITEM * ("hero" in i) * i["cost"] / 1000 for i in shop
+    ]
+    # A set is its score, its cost, and how much of each need is still open.
+    left = [1.0] * len(weights)
+    for option in base:
+        for tag, strength in option["tags"].items():
+            if tag in place:
+                left[place[tag]] *= 1 - strength
 
     best: tuple[int, ...] = ()
-    best_score = score(best)
-    start = best_score
-    sets = [best]
+    best_score = 0.0
+    sets = {best: (0.0, 0, left)}
     for _ in range(SLOTS):
-        grown = {}
-        for chosen in sets:
-            spent = sum(shop[i]["cost"] for i in chosen)
+        grown: dict[tuple[int, ...], tuple[float, int, tuple[int, ...], int]] = {}
+        for chosen, (score, spent, left) in sets.items():
             gadget = any(shop[i].get("gadget") for i in chosen)
             for i, item in enumerate(shop):
                 if i in chosen or spent + item["cost"] > budget or gadget and item.get("gadget"):
                     continue
                 bigger = tuple(sorted((*chosen, i)))
                 if bigger not in grown:
-                    grown[bigger] = (score(bigger), spent + item["cost"])
+                    gain = extra[i] + sum(weights[k] * left[k] * v for k, v in tags[i])
+                    grown[bigger] = (score + gain, spent + item["cost"], chosen, i)
         if not grown:
             break
         top = max(grown, key=lambda c: grown[c][0])
@@ -374,8 +456,15 @@ def _shop(
             best, best_score = top, grown[top][0]
         # Half by score and half by value for money, so cheap starts aren't lost.
         by_score = sorted(grown, key=lambda c: -grown[c][0])[:width]
-        by_cost = sorted(grown, key=lambda c: -(grown[c][0] - start) / grown[c][1])[:width]
-        sets = _unique([*by_score, *by_cost])
+        by_cost = sorted(grown, key=lambda c: -grown[c][0] / grown[c][1])[:width]
+        following = {}
+        for chosen in _unique([*by_score, *by_cost]):
+            score, spent, parent, i = grown[chosen]
+            left = list(sets[parent][2])
+            for k, v in tags[i]:
+                left[k] *= 1 - v
+            following[chosen] = (score, spent, left)
+        sets = following
     return [shop[i] for i in best]
 
 
