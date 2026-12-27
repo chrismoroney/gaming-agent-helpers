@@ -11,7 +11,7 @@ and knows only what you tell it.
 | VOD review | Planned | Finds moments to rewatch in your own recordings |
 | Draft coach | Working (League jungle) | Suggests new junglers that suit how you like to play |
 | Stadium coach | Working (all 33 Overwatch Stadium heroes) | Plans powers and items around both teams, the score and your feedback |
-| Matchup tutor | Planned | Quizzes you on abilities and your hardest matchups |
+| Matchup tutor | Working (Overwatch Stadium) | Quizzes you on builds, powers and your hardest matchups |
 
 ## Set up
 
@@ -75,6 +75,21 @@ and a text box too. It follows set kinds of updates rather than open conversatio
 Voice needs Chrome, Edge or Safari. The browser turns speech into text and may send the audio to its
 maker to do it. The page itself only runs on your computer.
 
+## Practise Stadium matchups
+
+Between matches, say "Coach, quiz me on Winston into Reaper" or click **Quiz me** on the same page.
+Answer with a number, then say "next", "I disagree" or "stop". Or use the terminal:
+
+```bash
+tgc quiz                          # five questions on your saved Overwatch heroes
+tgc quiz Winston --enemy Reaper
+tgc quiz --results                # scores, what to go over, and answers you disagreed with
+```
+
+Questions you miss come back until you get them right, and enemies you have lost rounds to come up
+more often. What a power does is fact. Which choice is best is the coach's judgement, so say so when
+you disagree: it stops counting as a miss, and your reason is saved.
+
 ## Plan a Stadium round by typing
 
 ```bash
@@ -117,6 +132,10 @@ setx TGC_VENV_BIN Scripts
 | `suggest_junglers` | Suggests three new junglers, with reasons |
 | `plan_stadium_round` | Plans an Overwatch Stadium round for your matchup |
 | `log_stadium_round` | Saves how a round went, for later plans |
+| `ask_stadium_quiz` | Asks one Stadium question, without giving away the answer |
+| `answer_stadium_quiz` | Marks your answer and explains it |
+| `dispute_stadium_quiz` | Saves why you disagree with an answer |
+| `get_stadium_quiz_results` | Shows your scores and what to go over |
 | `get_match_history` | Lists reviewed matches, with full reports if asked |
 
 What these tools return becomes part of your Claude conversation. Match history leaves out player

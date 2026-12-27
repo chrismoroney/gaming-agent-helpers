@@ -59,6 +59,8 @@ def main(argv: list[str] | None = None) -> int:
             live.serve(args.db, args.port, open_browser=not args.no_browser)
         elif args.command == "stadium":
             _stadium(memory, args)
+        elif args.command == "quiz":
+            _quiz(memory, args)
         elif args.command == "patch":
             return _patch(memory, args)
         else:
@@ -125,6 +127,43 @@ def _stadium(memory: Memory, args: argparse.Namespace) -> None:
         print("Saved. Later plans against similar teams will use it.")
     else:
         print(stadium_coach.advise(memory, situation))
+
+
+def _quiz(memory: Memory, args: argparse.Namespace) -> None:
+    if args.results:
+        print(matchup_tutor.results(memory))
+        return
+    print("Type a number, ? if you don't know, or q to stop. Answers are the coach's judgement.")
+    right = total = 0
+    try:
+        for _ in range(args.count):
+            seq, question = matchup_tutor.ask(memory, args.hero or "", args.enemy)
+            print(f"\n{question.text}")
+            for number, option in enumerate(question.options, 1):
+                print(f"  {number}. {option}")
+            reply = _quiz_input("> ", {"1", "2", "3", "?", "q"})
+            if reply == "q":
+                break
+            choice = matchup_tutor.DONT_KNOW if reply == "?" else int(reply) - 1
+            correct, said = matchup_tutor.answer(memory, seq, choice)
+            print(said)
+            reply = _quiz_input("Enter for the next one, d to disagree: ", {"", "d", "q"})
+            if reply == "d":
+                print(matchup_tutor.dispute(memory, seq, input("Why? ")))
+            else:
+                total += 1
+                right += correct
+            if reply == "q":
+                break
+    except EOFError:
+        print()
+    print(f"\n{right} of {total} right. See everything with: tgc quiz --results")
+
+
+def _quiz_input(prompt: str, allowed: set[str]) -> str:
+    while (reply := input(prompt).strip().lower()) not in allowed:
+        print(f"Please type one of: {', '.join(sorted(a or 'Enter' for a in allowed))}.")
+    return reply
 
 
 def _style(memory: Memory, args: argparse.Namespace) -> None:
@@ -230,6 +269,12 @@ def _parser() -> argparse.ArgumentParser:
     stadium.add_argument("--killed-by", nargs="+", default=[], metavar="hero")
     stadium.add_argument("--log", choices=["win", "loss"], help="save how the round went instead")
     stadium.add_argument("--note", default="", help="a short note to save with --log")
+
+    quiz = commands.add_parser("quiz", help="practise Stadium matchups")
+    quiz.add_argument("hero", nargs="?", help="who you play (default: your saved heroes)")
+    quiz.add_argument("--enemy", nargs="+", default=[], metavar="hero", help="who to practise into")
+    quiz.add_argument("--count", type=_positive, default=5, help="how many questions (default 5)")
+    quiz.add_argument("--results", action="store_true", help="show how you're doing instead")
 
     commands.add_parser("history", help="list reviewed matches")
     commands.add_parser("agents", help="list the agents and their status")

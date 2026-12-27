@@ -5,7 +5,18 @@ from __future__ import annotations
 from dataclasses import replace
 
 from ..core.memory import Memory, StadiumRound
-from ..core.stadium import NEEDS, Choice, Needs, Plan, Situation, load, note_on, plan, resolve
+from ..core.stadium import (
+    NEEDS,
+    Choice,
+    Needs,
+    Plan,
+    Situation,
+    load,
+    note_on,
+    plan,
+    reasoning,
+    resolve,
+)
 
 STATUS = "working"
 SUMMARY = "Plans Overwatch Stadium powers and items around both teams"
@@ -113,12 +124,7 @@ def _spoken(choices: list[Choice]) -> str:
 
 def _line(choice: Choice, needs: Needs, start: str = "") -> str:
     cost = f" ({choice.cost:,})" if choice.cost else ""
-    reasons = []
-    for need in choice.covers:
-        because = needs.reasons(need, 1)
-        reasons.append(NEEDS[need] + (f" ({because[0]})" if because else ""))
-    why = f" For {' and '.join(reasons)}." if reasons else ""
-    return f"- {start}**{choice.name}**{cost}: {choice.gives}.{why}"
+    return f"- {start}**{choice.name}**{cost}: {choice.gives}. {reasoning(choice, needs)}".rstrip()
 
 
 def _similar(memory: Memory, s: Situation, limit: int = 3) -> list[StadiumRound]:

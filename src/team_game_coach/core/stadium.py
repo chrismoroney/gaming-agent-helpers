@@ -144,6 +144,7 @@ class Plan:
     save_for: list[Choice]
     cash_left: int
     targets: list[str]
+    ease: dict[str, float]  # how easy each enemy is to kill, from 0 to 1
     combos: list[str]
 
 
@@ -228,7 +229,7 @@ def plan(situation: Situation) -> Plan:
     open_powers = [p for p in kit["powers"] if p["name"] not in s.powers]
     ranked = sorted(
         open_powers,
-        key=lambda p: -(_value(needs, [*taken, p]) * (1.25 if style in p["styles"] else 0.6)),
+        key=lambda p: -_power_worth(needs, taken, p, style),
     )
     # Items should fill what the powers leave open, so count the power about to be taken.
     base = [*taken, *ranked[:1]] if len(taken) < 4 else taken
@@ -261,8 +262,33 @@ def plan(situation: Situation) -> Plan:
         save_for=[_choice(needs, i) for i in goals[:2]],
         cash_left=worth - sum(i["cost"] for i in now),
         targets=sorted(s.enemies, key=lambda e: -picks[e]),
+        ease=picks,
         combos=combos,
     )
+
+
+def compare(situation: Situation, result: Plan) -> tuple[dict[str, float], dict[str, float]]:
+    """How much each open power, and each single item bought next to the first one, would help."""
+    s = resolve(situation)
+    kit = load()["heroes"][s.hero]["powers"]
+    taken = [p for p in kit if p["name"] in s.powers]
+    powers = {
+        p["name"]: _power_worth(result.needs, taken, p, result.style)
+        for p in kit
+        if p["name"] not in s.powers
+    }
+    base = [*taken, *(p for p in kit if p["name"] in [c.name for c in result.powers[:1]])]
+    items = {i["name"]: _marginal(result.needs, [*base, i], i) for i in _items(s.hero)}
+    return powers, items
+
+
+def reasoning(choice: Choice, needs: Needs) -> str:
+    """The needs a choice covers and who causes them, or "" if nothing stands out."""
+    reasons = []
+    for need in choice.covers:
+        because = needs.reasons(need, 1)
+        reasons.append(NEEDS[need] + (f" ({because[0]})" if because else ""))
+    return f"For {' and '.join(reasons)}." if reasons else ""
 
 
 def choose_style(situation: Situation) -> str:
@@ -405,6 +431,12 @@ def _value(needs: Needs, options: list[dict[str, Any]]) -> float:
         for tag, strength in option["tags"].items():
             open_part[tag] = open_part.get(tag, 1.0) * (1 - strength)
     return sum(max(0.0, needs.weight.get(t, 0)) * (1 - part) for t, part in open_part.items())
+
+
+def _power_worth(
+    needs: Needs, taken: list[dict[str, Any]], power: dict[str, Any], style: str
+) -> float:
+    return _value(needs, [*taken, power]) * (1.25 if style in power["styles"] else 0.6)
 
 
 def _marginal(needs: Needs, options: list[dict[str, Any]], one: dict[str, Any]) -> float:

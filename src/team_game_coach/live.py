@@ -14,10 +14,11 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 
-from .agents import stadium_coach
+from .agents import matchup_tutor, stadium_coach
 from .core.memory import Memory
 from .core.stadium import Choice, Plan, Situation, StadiumError, load, note_on
-from .core.stadium_talk import Heard, Match, hear
+from .core.stadium_quiz import Question
+from .core.stadium_talk import RESET, Heard, Match, hear, quiz_reply, quiz_request, words
 
 PORT = 8765
 PAGE = Path(__file__).with_name("live.html")
@@ -35,6 +36,20 @@ class Moment:
     round: tuple[int, Situation, bool] | None = None  # the saved round, to add problems to
 
 
+@dataclass
+class Quiz:
+    """Questions between matches. Kept apart from the match, so practice can't change it."""
+
+    hero: str
+    enemies: list[str]
+    seq: int = 0
+    question: Question | None = None
+    picked: int | None = None
+    feedback: str = ""
+    right: int = 0
+    total: int = 0
+
+
 class Session:
     """One match, updated by what the player says."""
 
@@ -42,6 +57,7 @@ class Session:
         self._db = db
         self._now = Moment()
         self._before: list[Moment] = []
+        self._quiz: Quiz | None = None
         self._lock = threading.Lock()
 
     def say(self, text: str) -> dict[str, Any]:
@@ -58,7 +74,22 @@ class Session:
 
     def _answer(self, memory: Memory, text: str) -> str:
         now = self._now
+        if (request := quiz_request(text)) is not None:
+            hero, enemies = request
+            if not hero and not enemies:  # practise the match they are in
+                hero, enemies = now.match.hero, list(now.match.enemies)
+            return self._ask(memory, Quiz(hero, enemies))
+        if self._quiz:
+            if reply := self._quizzed(memory, self._quiz, text):
+                return reply
         heard = hear(now.match, text, now.waiting_for)
+        if self._quiz:
+            asked = heard.action in ("tip", "explain", "build")  # a side question, so carry on
+            changed = heard.match != now.match or heard.new_cash or heard.round_won is not None
+            if not asked and not changed and not heard.action:
+                return "Say one, two or three, or stop."
+            if not asked:
+                self._quiz = None  # the match is on again
         if heard.action == "undo":
             return self._undo(memory)
         if heard.action == "reset":
@@ -84,6 +115,44 @@ class Session:
         if heard.match == now.match and not heard.new_cash and heard.round_won is None:
             return " ".join(heard.warnings) or "Sorry, I didn't catch that."
         return self._update(memory, heard)
+
+    def _ask(self, memory: Memory, quiz: Quiz) -> str:
+        quiz.seq, quiz.question = matchup_tutor.ask(memory, quiz.hero, quiz.enemies)
+        quiz.picked, quiz.feedback = None, ""
+        self._quiz = quiz
+        return _read_out(quiz.question)
+
+    def _quizzed(self, memory: Memory, quiz: Quiz, text: str) -> str:
+        """Handle an answer or a word to the quiz. Returns "" for anything else."""
+        if RESET.search(" ".join(words(text))):
+            return ""
+        question = quiz.question
+        reply = quiz_reply(text, question.options)
+        if reply is None:
+            return ""
+        if reply == "stop":
+            self._quiz = None
+            return f"You got {quiz.right} of {quiz.total}." if quiz.total else "Quiz over."
+        if reply == "next":
+            return self._ask(memory, quiz)
+        if reply == "again":
+            return quiz.feedback or _read_out(question)
+        if reply == "disagree":
+            if quiz.picked is None:
+                return "Answer it first, then tell me why you disagree."
+            said = matchup_tutor.dispute(memory, quiz.seq, text)
+            if quiz.total and not quiz.feedback.startswith("Noted"):
+                quiz.total -= 1
+                quiz.right -= quiz.picked == question.correct
+            quiz.feedback = said
+            return said
+        if quiz.picked is not None:
+            return "You've answered that one. Say next, or stop."
+        right, quiz.feedback = matchup_tutor.answer(memory, quiz.seq, reply)
+        quiz.picked = reply
+        quiz.total += 1
+        quiz.right += right
+        return quiz.feedback
 
     def _update(self, memory: Memory, heard: Heard) -> str:
         now, match = self._now, heard.match
@@ -159,12 +228,27 @@ class Session:
             return f"{now.match.hero}. Who are you against?"
         return "How much cash do you have?"
 
+    def _quiz_view(self) -> dict[str, Any] | None:
+        quiz = self._quiz
+        if not quiz or not quiz.question:
+            return None
+        done = quiz.picked is not None
+        return {
+            "text": quiz.question.text,
+            "options": quiz.question.options,
+            "picked": quiz.picked,
+            "correct": quiz.question.correct if done else None,
+            "right": quiz.right,
+            "total": quiz.total,
+        }
+
     def _view(self, reply: str) -> dict[str, Any]:
         now = self._now
         view: dict[str, Any] = {
             "reply": reply,
             "match": asdict(now.match),
-            "asking": bool(now.waiting_for or now.needs_cash),
+            "asking": bool(self._quiz or now.waiting_for or now.needs_cash),
+            "quiz": self._quiz_view(),
             "plan": None,
             "heroes": sorted(load()["heroes"]),
         }
@@ -182,6 +266,12 @@ class Session:
                 ],
             }
         return view
+
+
+def _read_out(question: Question) -> str:
+    numbers = ("One", "Two", "Three")
+    options = [f"{n}: {o}." for n, o in zip(numbers, question.options, strict=True)]
+    return " ".join([question.text, *options])
 
 
 def _card(choice: Choice) -> dict[str, Any]:

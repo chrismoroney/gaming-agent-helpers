@@ -10966,7 +10966,11 @@
    },
    "pick": 0.1,
    "note": "Matrix eats projectiles, so commit once it is down",
-   "note_back": "Matrix eats your projectiles, so shoot once it is down and keep an escape for her Boosters"
+   "note_back": "Matrix eats your projectiles, so shoot once it is down and keep an escape for her Boosters",
+   "mistakes": [
+    "Fire everything the moment Matrix goes up, so it runs out sooner",
+    "Save your biggest shots for when she turns Matrix on"
+   ]
   },
   "Doomfist": {
    "role": "tank",
@@ -10979,7 +10983,11 @@
    },
    "pick": 0.2,
    "note": "He wants your back line; punish him when Block and Slam are used",
-   "note_back": "He will jump you, so save your escape or stun for his Slam"
+   "note_back": "He will jump you, so save your escape or stun for his Slam",
+   "mistakes": [
+    "Attack him while he holds Block, because he can't hit back",
+    "Use your escape early, before he shows himself"
+   ]
   },
   "Hazard": {
    "role": "tank",
@@ -10992,7 +11000,11 @@
    },
    "pick": 0.1,
    "note": "His wall splits your team, so don't fight on the wrong side of it",
-   "note_back": "He leaps in and cuts you off with his wall, so stand near your team and back up early"
+   "note_back": "He leaps in and cuts you off with his wall, so stand near your team and back up early",
+   "mistakes": [
+    "Spread out so his wall can only catch one of you",
+    "Chase him past his wall, away from your team"
+   ]
   },
   "Junker Queen": {
    "role": "tank",
@@ -11006,7 +11018,11 @@
    },
    "pick": 0.1,
    "note": "She lives off wounds and Shout, so fight her when both are down",
-   "note_back": "Her knife pulls you in, so stay behind cover until it is used"
+   "note_back": "Her knife pulls you in, so stay behind cover until it is used",
+   "mistakes": [
+    "Trade hits up close, because her wounds don't heal her",
+    "Stand in the open early to draw her Shout out"
+   ]
   },
   "Orisa": {
    "role": "tank",
@@ -11019,7 +11035,11 @@
    },
    "pick": 0,
    "note": "Don't spend cooldowns into Fortify",
-   "note_back": "Don't shoot into Fortify, and sidestep her javelin before you peek"
+   "note_back": "Don't shoot into Fortify, and sidestep her javelin before you peek",
+   "mistakes": [
+    "Unload on her during Fortify, because she can't move then",
+    "Stand still at long range, where her javelin can't reach"
+   ]
   },
   "Ramattra": {
    "role": "tank",
@@ -11032,7 +11052,11 @@
    },
    "pick": 0,
    "note": "Back away during Nemesis and fight him when it ends",
-   "note_back": "Keep your distance during Nemesis, then shoot him when it ends"
+   "note_back": "Keep your distance during Nemesis, then shoot him when it ends",
+   "mistakes": [
+    "Block his Nemesis punches with a barrier and hold your ground",
+    "Meet him up close as soon as he enters Nemesis"
+   ]
   },
   "Reinhardt": {
    "role": "tank",
@@ -11046,7 +11070,11 @@
    },
    "pick": 0,
    "note": "His hammer beats you up close, and Charge punishes a straight line",
-   "note_back": "Stay out of hammer range and off his Charge line, and shoot around his barrier"
+   "note_back": "Stay out of hammer range and off his Charge line, and shoot around his barrier",
+   "mistakes": [
+    "Line up behind each other, so his Charge stops at the first of you",
+    "Fight him in a doorway, where his hammer has less room"
+   ]
   },
   "Sigma": {
    "role": "tank",
@@ -11058,7 +11086,11 @@
    },
    "pick": 0.1,
    "note": "His rock stuns, so go in after he throws it",
-   "note_back": "Peek after he throws his rock, because it stuns"
+   "note_back": "Peek after he throws his rock, because it stuns",
+   "mistakes": [
+    "Stand still and shoot while he winds up his rock",
+    "Go in just before he throws his rock, to catch him busy"
+   ]
   },
   "Winston": {
    "role": "tank",
@@ -11070,7 +11102,11 @@
    },
    "pick": 0.1,
    "note": "He will jump your supports, so stay close enough to answer",
-   "note_back": "He will jump you, so stay near a teammate and move out of his bubble"
+   "note_back": "He will jump you, so stay near a teammate and move out of his bubble",
+   "mistakes": [
+    "Stay inside his bubble, because he does less damage there",
+    "Spread far apart, so his cannon only hits one of you"
+   ]
   },
   "Zarya": {
    "role": "tank",
@@ -11082,7 +11118,11 @@
    },
    "pick": 0.1,
    "note": "Stop shooting her bubbles, because that is where her damage comes from",
-   "note_back": "Stop shooting when a bubble goes up, because that is where her damage comes from"
+   "note_back": "Stop shooting when a bubble goes up, because that is where her damage comes from",
+   "mistakes": [
+    "Break her bubbles as fast as you can, because that drains her",
+    "Wait until she is fully charged before you fight her"
+   ]
   },
   "Ashe": {
    "role": "damage",
@@ -11095,7 +11135,11 @@
    "pick": 0.6,
    "note": "Her Coach Gun pushes you off once, then she is easy to reach",
    "fragile": 0.5,
-   "note_back": "Don't stand still in her sightline, and make her use Coach Gun before you close in"
+   "note_back": "Don't stand still in her sightline, and make her use Coach Gun before you close in",
+   "mistakes": [
+    "Trade shots with her in the open at long range",
+    "Close in on her while Coach Gun is still ready"
+   ]
   },
   "Cassidy": {
    "role": "damage",
@@ -11107,7 +11151,11 @@
    },
    "pick": 0.3,
    "note": "Bait his grenade before you commit",
-   "note_back": "He wins up close, so fight him from beyond his range"
+   "note_back": "He wins up close, so fight him from beyond his range",
+   "mistakes": [
+    "Rush straight at him before he throws his grenade",
+    "Use your movement right next to him, where he can't aim"
+   ]
   },
   "Freja": {
    "role": "damage",
@@ -11119,7 +11167,11 @@
    "pick": 0.4,
    "note": "She dashes in the air, so catch her on landing",
    "fragile": 0.3,
-   "note_back": "She pokes from the air, so use cover and shoot when she lands"
+   "note_back": "She pokes from the air, so use cover and shoot when she lands",
+   "mistakes": [
+    "Stand in the open and duel her while she is in the air",
+    "Ignore her until she lands behind you"
+   ]
   },
   "Genji": {
    "role": "damage",
@@ -11130,7 +11182,11 @@
    },
    "pick": 0.4,
    "note": "Deflect wastes your shots, so wait it out",
-   "note_back": "Hold your shots during Deflect, and keep an escape for his dash"
+   "note_back": "Hold your shots during Deflect, and keep an escape for his dash",
+   "mistakes": [
+    "Shoot faster during Deflect, because it can only block a few shots",
+    "Use your escape as soon as you see him, before he dashes"
+   ]
   },
   "Junkrat": {
    "role": "damage",
@@ -11142,7 +11198,11 @@
    },
    "pick": 0.4,
    "note": "His trap and mines punish a straight dive",
-   "note_back": "Stay out of chokes and check corners for traps"
+   "note_back": "Stay out of chokes and check corners for traps",
+   "mistakes": [
+    "Hold a narrow doorway, where he has fewer angles",
+    "Run straight at him through the shortest path"
+   ]
   },
   "Mei": {
    "role": "damage",
@@ -11155,7 +11215,11 @@
    },
    "pick": 0.1,
    "note": "Her wall cuts off your exit, so don't go in deep alone",
-   "note_back": "Stay out of her spray, and don't get walled off from your team"
+   "note_back": "Stay out of her spray, and don't get walled off from your team",
+   "mistakes": [
+    "Push deep past her, so her wall lands behind you",
+    "Stay close to her, because her spray needs time to work"
+   ]
   },
   "Pharah": {
    "role": "damage",
@@ -11166,7 +11230,11 @@
    },
    "pick": 0.4,
    "note": "She fights from the air, so contest her with your team's hitscan",
-   "note_back": "Fight near cover and under a roof, where her rockets are harder to land"
+   "note_back": "Fight near cover and under a roof, where her rockets are harder to land",
+   "mistakes": [
+    "Stand on open ground, so you can see her rockets coming",
+    "Ignore her and fight on, because she can't hurt you from up there"
+   ]
   },
   "Reaper": {
    "role": "damage",
@@ -11179,7 +11247,11 @@
    },
    "pick": 0.2,
    "note": "He shreds tanks at point blank, so make him use Wraith and then turn",
-   "note_back": "Keep him at range, and save your escape for when he teleports in"
+   "note_back": "Keep him at range, and save your escape for when he teleports in",
+   "mistakes": [
+    "Stand close to him, where his shotguns spread too wide",
+    "Spend everything on him while he is in Wraith"
+   ]
   },
   "Sojourn": {
    "role": "damage",
@@ -11192,7 +11264,11 @@
    "pick": 0.4,
    "note": "Her railgun shot is the danger, so break sight when it is charged",
    "fragile": 0.2,
-   "note_back": "Break sight when her railgun is charged"
+   "note_back": "Break sight when her railgun is charged",
+   "mistakes": [
+    "Hold a long, open sightline while her railgun is charged",
+    "Peek just as her railgun is full, before she can aim"
+   ]
   },
   "Soldier: 76": {
    "role": "damage",
@@ -11203,7 +11279,11 @@
    "pick": 0.5,
    "note": "Move him off high ground and he loses most of his value",
    "fragile": 0.4,
-   "note_back": "He wins long open fights, so take short peeks from cover"
+   "note_back": "He wins long open fights, so take short peeks from cover",
+   "mistakes": [
+    "Trade shots with him in the open for as long as you can",
+    "Leave him on high ground, where he is less accurate"
+   ]
   },
   "Torbjörn": {
    "role": "damage",
@@ -11216,7 +11296,11 @@
    },
    "pick": 0.3,
    "note": "Clear the turret first, because it tracks you when you jump",
-   "note_back": "Destroy the turret from out of its range before you fight him"
+   "note_back": "Destroy the turret from out of its range before you fight him",
+   "mistakes": [
+    "Ignore the turret and jump straight on him",
+    "Walk up close to the turret, where it can't turn fast enough"
+   ]
   },
   "Tracer": {
    "role": "damage",
@@ -11227,7 +11311,11 @@
    },
    "pick": 0.2,
    "note": "Don't chase her; guard whoever she is hunting",
-   "note_back": "Stay near a teammate, and hit her after she uses Recall"
+   "note_back": "Stay near a teammate, and hit her after she uses Recall",
+   "mistakes": [
+    "Chase her down before she can blink away again",
+    "Spend your best cooldown on her while Recall is ready"
+   ]
   },
   "Vendetta": {
    "role": "damage",
@@ -11240,7 +11328,11 @@
    },
    "pick": 0.3,
    "note": "She snowballs on hits, so deny the first one",
-   "note_back": "She needs to touch you, so move early and stay with your team"
+   "note_back": "She needs to touch you, so move early and stay with your team",
+   "mistakes": [
+    "Let her land the first few hits, then turn on her",
+    "Split up, so she has to pick one of you"
+   ]
   },
   "Ana": {
    "role": "support",
@@ -11254,7 +11346,11 @@
    "note": "Her sleep and grenade decide your dive, so go once one is used",
    "heal": 0.8,
    "fragile": 0.9,
-   "note_back": "Her sleep and grenade decide fights, so watch for them before you push"
+   "note_back": "Her sleep and grenade decide fights, so watch for them before you push",
+   "mistakes": [
+    "Push in while her sleep and grenade are both ready",
+    "Leave her for last, because she is the hardest to kill"
+   ]
   },
   "Brigitte": {
    "role": "support",
@@ -11269,7 +11365,11 @@
    "pick": 0.1,
    "note": "She exists to stop dives, so pull her away or go when her whip and bash are down",
    "heal": 0.4,
-   "note_back": "Stay outside her whip range and she can't do much to you"
+   "note_back": "Stay outside her whip range and she can't do much to you",
+   "mistakes": [
+    "Fight her inside her whip range, where she is weakest",
+    "Jump on her first, while whip and bash are ready"
+   ]
   },
   "Jetpack Cat": {
    "role": "support",
@@ -11282,7 +11382,11 @@
    "pick": 0.4,
    "note": "She heals from the air and is hard to pin down",
    "heal": 0.6,
-   "note_back": "She heals from the air, so shoot her when she slows down to carry someone"
+   "note_back": "She heals from the air, so shoot her when she slows down to carry someone",
+   "mistakes": [
+    "Wait for her to land before you shoot at her",
+    "Spend your escape chasing her straight up"
+   ]
   },
   "Juno": {
    "role": "support",
@@ -11296,7 +11400,11 @@
    "note": "She has little to stop you once you are on her",
    "heal": 0.7,
    "fragile": 0.6,
-   "note_back": "She floats in the open, so she is a good target when she glides"
+   "note_back": "She floats in the open, so she is a good target when she glides",
+   "mistakes": [
+    "Leave her alone, because she always has an answer up close",
+    "Save your shots until she has stopped gliding and hides"
+   ]
   },
   "Kiriko": {
    "role": "support",
@@ -11310,7 +11418,11 @@
    "note": "Suzu undoes your burst and she can teleport out, so bait it first",
    "heal": 0.7,
    "fragile": 0.4,
-   "note_back": "Suzu undoes your burst, so bait it before you commit"
+   "note_back": "Suzu undoes your burst, so bait it before you commit",
+   "mistakes": [
+    "Open with your biggest burst while Suzu is ready",
+    "Follow her when she teleports, away from your team"
+   ]
   },
   "Lúcio": {
    "role": "support",
@@ -11325,7 +11437,11 @@
    "pick": 0.1,
    "note": "He is hard to catch and boops you off targets, so don't chase him",
    "heal": 0.4,
-   "note_back": "Stay away from ledges, and shoot him when he leaves the wall"
+   "note_back": "Stay away from ledges, and shoot him when he leaves the wall",
+   "mistakes": [
+    "Chase him along the walls until he runs out of speed",
+    "Fight him next to a ledge, where he has less room"
+   ]
   },
   "Mercy": {
    "role": "support",
@@ -11338,7 +11454,11 @@
    "note": "She flies to a teammate, so cut off who she can fly to",
    "heal": 0.5,
    "fragile": 0.7,
-   "note_back": "She flies in straight lines between teammates, so shoot where she is going"
+   "note_back": "She flies in straight lines between teammates, so shoot where she is going",
+   "mistakes": [
+    "Chase her in a straight line wherever she flies",
+    "Wait beside a teammate she can't see and ignore her"
+   ]
   },
   "Moira": {
    "role": "support",
@@ -11351,7 +11471,11 @@
    "pick": 0.3,
    "note": "She fades away from the first jump, so save something for after it",
    "heal": 0.9,
-   "note_back": "She is weak at range, so back up and wait out her Fade"
+   "note_back": "She is weak at range, so back up and wait out her Fade",
+   "mistakes": [
+    "Use everything on her at once, before she can Fade",
+    "Fight her up close for a long time to wear her down"
+   ]
   },
   "Wuyang": {
    "role": "support",
@@ -11364,7 +11488,11 @@
    "note": "He can push you back once, so go again right after",
    "heal": 0.7,
    "fragile": 0.4,
-   "note_back": "Make him use his wave, then push"
+   "note_back": "Make him use his wave, then push",
+   "mistakes": [
+    "Push while his wave is ready, because it is slow",
+    "Stop for good after his wave, because it comes straight back"
+   ]
   },
   "Zenyatta": {
    "role": "support",
@@ -11378,7 +11506,11 @@
    "note": "Discord hurts, but he has almost no escape",
    "heal": 0.4,
    "fragile": 1,
-   "note_back": "Discord hurts, so break sight, and shoot him first because he can't escape"
+   "note_back": "Discord hurts, so break sight, and shoot him first because he can't escape",
+   "mistakes": [
+    "Leave him for last, because he can always get away",
+    "Stay in his sight during Discord, because it fades by itself"
+   ]
   }
  },
  "combos": [
