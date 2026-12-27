@@ -118,6 +118,8 @@ def _stadium(memory: Memory, args: argparse.Namespace) -> None:
         args.problem,
         args.killed_by,
     )
+    if args.log and not args.enemy:
+        raise StadiumError("Add --enemy to log a round, so later plans can match it.")
     if args.log:
         stadium_coach.record(memory, situation, args.log == "win", args.note)
         print("Saved. Later plans against similar teams will use it.")
@@ -209,8 +211,8 @@ def _parser() -> argparse.ArgumentParser:
     talk.add_argument("--no-browser", action="store_true", help="only print the address")
 
     stadium = commands.add_parser("stadium", help="plan an Overwatch Stadium round")
-    stadium.add_argument("hero", help="who you play")
-    stadium.add_argument("--enemy", nargs="+", required=True, metavar="hero")
+    stadium.add_argument("hero", help="who you play, any Stadium hero")
+    stadium.add_argument("--enemy", nargs="+", default=[], metavar="hero")
     stadium.add_argument("--ally", nargs="+", default=[], metavar="hero")
     stadium.add_argument("--cash", type=int, default=STARTING_CASH, help="what you can spend")
     stadium.add_argument("--item", nargs="+", default=[], help="items you own")

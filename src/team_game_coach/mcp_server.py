@@ -210,8 +210,11 @@ Names = list[str] | None
 
 @server.tool(annotations=ToolAnnotations(read_only_hint=True, open_world_hint=False))
 def plan_stadium_round(
-    hero: Annotated[str, Field(description="Who the user plays: Winston, D.Va, Ramattra, Sigma")],
-    enemies: Annotated[list[str], Field(description="Every enemy hero the user can name")],
+    hero: Annotated[str, Field(description="Who the user plays, any Stadium hero")],
+    enemies: Annotated[
+        Names,
+        Field(description="Every enemy hero the user can name. None gives a general plan"),
+    ] = None,
     allies: Annotated[Names, Field(description="Teammates, without the user")] = None,
     cash: Annotated[int, Field(ge=0, description="Unspent cash")] = STARTING_CASH,
     items: Annotated[Names, Field(description="Items already owned")] = None,
@@ -236,7 +239,7 @@ def plan_stadium_round(
     """
     situation = Situation(
         hero,
-        enemies,
+        enemies or [],
         allies or [],
         cash,
         items or [],

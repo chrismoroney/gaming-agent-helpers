@@ -59,12 +59,15 @@ the listening and speaking through the browser. When a hero is misheard, add wha
 | Part | Holds |
 |---|---|
 | `items`, `heroes` | Cost, a short description, and tags for the needs each option covers, from 0 to 1 |
-| `opponents` | What each enemy threatens, how easy they are to kill, and how much they heal |
+| `opponents` | What each enemy threatens, how easy they are to kill, how much they heal, and a tip for tanks (`note`) and for everyone else (`note_back`) |
 | `combos` | What changes when two enemies are together |
 
 Costs and effects are facts to check against each patch. Tags and threats are judgement, so change
 them when real rounds disagree. After a patch, read its "Stadium Updates", edit the file and move
-`checked` forward. To add a hero to play, add its styles and powers under `heroes`, and its items.
+`checked` forward. To add a hero, add its styles and powers under `heroes`, its items, and an entry
+under `opponents`. List the way it is mostly played first. A test fails if a style is never chosen.
+
+Community wiki pages can be vandalized, so check anything surprising against the page's history.
 
 ## Add a rule
 

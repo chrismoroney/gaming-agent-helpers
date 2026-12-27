@@ -69,8 +69,9 @@ def test_stadium(db):
     planned = text(call("plan_stadium_round", **match, cash=9000, killed_by=["Brigitte"]))
     assert "whipped" in planned and "earlier loss: stunned" in planned
     assert call("plan_stadium_round", **match, problems=["lag"]).is_error
-    wrong = call("plan_stadium_round", hero="Ana", enemies=["Reinhardt"])
-    assert wrong.is_error and "Winston" in text(wrong)
+    assert "healing your team" in text(call("plan_stadium_round", hero="Ana"))
+    wrong = call("plan_stadium_round", hero="Hanzo", enemies=["Reinhardt"])
+    assert wrong.is_error and "Winston" in text(wrong)  # lists who is in Stadium
 
 
 def test_problem_choices_match_the_planner():

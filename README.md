@@ -10,7 +10,7 @@ and knows only what you tell it.
 | Patch impact | Working (League, Valorant, Overwatch, Deadlock) | Shows what a patch changes, starting with your characters |
 | VOD review | Planned | Finds moments to rewatch in your own recordings |
 | Draft coach | Working (League jungle) | Suggests new junglers that suit how you like to play |
-| Stadium coach | Working (Overwatch: Winston, D.Va, Ramattra, Sigma) | Plans powers and items around both teams, the score and your feedback |
+| Stadium coach | Working (all 33 Overwatch Stadium heroes) | Plans powers and items around both teams, the score and your feedback |
 | Matchup tutor | Planned | Quizzes you on abilities and your hardest matchups |
 
 ## Set up
@@ -66,6 +66,8 @@ A page opens in your browser. Click **Start listening** once, then start each up
 - "Coach, my team is Tracer, Cassidy, Ana and Lúcio."
 - "Coach, we lost, I have nine thousand, Reaper keeps killing me."
 - "Coach, bought it." "Coach, undo." "Coach, new match."
+- "Coach, how do I play into Brig?" "Coach, what should I get on Ana?"
+- "Coach, what does Lightning Rod do?"
 
 It remembers the match, saves each result for next time, and reads its answers out. There are buttons
 and a text box too. It follows set kinds of updates rather than open conversation.
