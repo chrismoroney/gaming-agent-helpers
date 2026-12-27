@@ -266,6 +266,65 @@ def hear(match: Match, text: str, waiting_for: str = "") -> Heard:
     return heard
 
 
+QUIZ = re.compile(r"\b(quiz|test) me\b|\bstart (a |the |my )?quiz\b")
+NEXT = re.compile(
+    r"^(ok |okay )?(next|skip|another|go on|continue|keep going)( question| 1| this| it| please)*$"
+)
+STOP = re.compile(
+    r"^(stop|quit|end|exit|im done|done|enough)( the| this)?( quiz)?$|\bstop (the )?quiz"
+)
+DISAGREE = re.compile(r"\b(disagree|dont agree|youre wrong|thats wrong|bad question)\b")
+DONT_KNOW = re.compile(r"\b(dont know|no idea|not sure|give up)\b|^pass$")
+# Speech recognition often writes these for a bare number.
+NUMBERS = {"1": 0, "won": 0, "first": 0, "2": 1, "to": 1, "too": 1, "second": 1}
+NUMBERS |= {"3": 2, "free": 2, "tree": 2, "third": 2}
+ANSWER_FILLER = set(
+    "number option answer its it is i think say pick choose the go with maybe".split()
+)
+
+
+def quiz_request(text: str) -> tuple[str, list[str]] | None:
+    """The hero and enemies in "quiz me on Winston into Reaper", or None if it isn't asking."""
+    tokens = words(text)
+    if not QUIZ.search(" ".join(tokens)):
+        return None
+    hero, enemies = "", []
+    for mention in _heroes(tokens):
+        before = " ".join(tokens[: mention.start])
+        if enemies or _marker(before) == "enemies":
+            enemies.append(mention.name)
+        else:
+            hero = hero or mention.name
+    return hero, enemies
+
+
+def quiz_reply(text: str, options: list[str]) -> str | int | None:
+    """A word for the quiz (next, stop, disagree, again), an option from 0, -1 for "I don't know",
+    or None if this was about something else."""
+    tokens = words(text)
+    said = " ".join(tokens)
+    for action, pattern in (("next", NEXT), ("stop", STOP), ("disagree", DISAGREE)):
+        if pattern.search(said):
+            return action
+    if AGAIN.search(said):
+        return "again"
+    if DONT_KNOW.search(said):
+        return -1
+    left = [t for t in tokens if t not in ANSWER_FILLER]
+    if left[:1] and left[0] in ("first", "second", "third") and left[1:] in ([], ["1"]):
+        return NUMBERS[left[0]]
+    if len(left) == 1 and left[0] in NUMBERS:
+        return NUMBERS[left[0]]
+    names = {_joined(option): i for i, option in enumerate(options)}
+    heard = "".join(left)
+    people = _heroes(left)
+    if len(people) == 1 and people[0].start == 0 and people[0].end == len(left):
+        heard = _joined(people[0].name)
+    close = {n: SequenceMatcher(None, heard, n).ratio() for n in names}
+    best = max(close, key=close.__getitem__)
+    return names[best] if close[best] >= 0.84 else None
+
+
 def _add(old: Iterable[str], new: Iterable[str]) -> tuple[str, ...]:
     return tuple(dict.fromkeys([*old, *new]))
 

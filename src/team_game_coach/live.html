@@ -38,6 +38,11 @@
   .chips button::after { content: " ×"; color: var(--dim); }
   .none { color: var(--dim); }
   .enemy { border-color: var(--bad); } .ally { border-color: var(--good); }
+  #quiz { margin-top: 20px; }
+  #quiz p { font-size: 21px; margin: 0 0 12px; text-wrap: pretty; }
+  #quiz .option { display: block; width: 100%; text-align: left; margin-bottom: 8px; }
+  #quiz .option:disabled { color: var(--text); cursor: default; }
+  #quiz .right { border: 2px solid var(--good); } #quiz .wrong { border: 2px solid var(--bad); }
   label { color: var(--dim); font-size: 16px; }
   @media (max-width: 760px) { main { grid-template-columns: 1fr; } #reply { font-size: 23px; } }
 </style>
@@ -64,9 +69,12 @@
   <button data-say="say it again">Repeat</button>
   <button data-say="undo">Undo</button>
   <button data-say="new match">New match</button>
+  <button data-say="quiz me">Quiz me</button>
   <form id="type"><input type="text" id="text" aria-label="Type an update" autocomplete="off"
     placeholder="Or type: lost, 9k, Reaper keeps killing me"><button>Send</button></form>
 </div>
+
+<section id="quiz" hidden aria-label="Quiz"></section>
 
 <main>
   <div id="plan"></div>
@@ -82,6 +90,7 @@
         <li>“Coach, how do I play into Brig?”</li>
         <li>“Coach, what should I get on Ana?”</li>
         <li>“Coach, what does Lightning Rod do?”</li>
+        <li>“Coach, quiz me on Winston into Reaper”, then “two”, “next”, “I disagree” or “stop”</li>
       </ul>
       <p class="note">Your browser turns speech into text, and may send the audio to its maker
         (Google for Chrome, Apple for Safari) to do it. Nothing else leaves this computer.</p>
@@ -98,9 +107,38 @@ const el = (tag, text, cls) => {
   return node;
 };
 
+function showQuiz(quiz) {
+  const box = $("quiz");
+  box.hidden = !quiz;
+  box.replaceChildren();
+  if (!quiz) return;
+  const done = quiz.picked !== null;
+  box.append(el("h2", `Quiz: ${quiz.right} of ${quiz.total} right`), el("p", quiz.text));
+  quiz.options.forEach((option, i) => {
+    const mark = !done ? "" : i === quiz.correct ? " (correct)" : i === quiz.picked ? " (your pick)" : "";
+    const button = el("button", `${i + 1}. ${option}${mark}`, "option");
+    if (mark) button.classList.add(i === quiz.correct ? "right" : "wrong");
+    button.disabled = done;
+    button.onclick = () => say(`${i + 1}`);
+    box.append(button);
+  });
+  const row = el("div", "", "row");
+  const words = done ? [["Next question", "next"], ["I disagree", "I disagree"]]
+    : [["I don't know", "I don't know"], ["Skip", "skip"]];
+  for (const [label, text] of [...words, ["Stop quiz", "stop quiz"]]) {
+    const button = el("button", label);
+    button.onclick = () => say(text);
+    row.append(button);
+  }
+  box.append(row);
+}
+
 function show(state) {
   const { match, plan } = state;
-  if (state.reply) $("reply").textContent = state.reply;
+  // While a question is open, its card shows the words being read out.
+  const open = state.quiz && state.quiz.picked === null && state.reply.startsWith(state.quiz.text);
+  if (state.reply) $("reply").textContent = open ? "Pick an answer, or say its number." : state.reply;
+  showQuiz(state.quiz);
   $("score").textContent = `${match.won}–${match.lost}`;
   $("cash").textContent = match.cash.toLocaleString();
 
@@ -283,7 +321,7 @@ $("type").onsubmit = (event) => {
 };
 fetch("/state").then((r) => r.json()).then((state) => {
   show(state);
-  if (!state.match.hero) $("reply").textContent = "Who are you playing, and who are you against?";
+  if (!state.match.hero && !state.quiz) $("reply").textContent = "Who are you playing, and who are you against?";
 });
 </script>
 </body>

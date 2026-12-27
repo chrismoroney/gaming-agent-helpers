@@ -69,6 +69,16 @@ under `opponents`. List the way it is mostly played first. A test fails if a sty
 
 Community wiki pages can be vandalized, so check anything surprising against the page's history.
 
+## Quiz
+
+`core/stadium_quiz.py` builds each question from the planner and the data file, so a patch update
+reaches the quiz too. It only asks when the right answer is well ahead of the wrong ones by the
+planner's own scoring. Wrong answers for "how do you play into X" come from `mistakes` under
+`opponents`: write two that are clearly wrong for every role.
+
+`agents/matchup_tutor.py` chooses what to ask and saves every question with its answer. Read
+`tgc quiz --results` for disputed answers when deciding which tags or threats to change.
+
 ## Add a rule
 
 1. Add its title, advice and weight to `RULES`, and its check to `analyze`.

@@ -17,7 +17,7 @@ from mcp.types import ToolAnnotations
 from pydantic import Field
 
 from .adapters import AdapterError, patch_notes
-from .agents import draft_coach, patch_impact, stadium_coach
+from .agents import draft_coach, matchup_tutor, patch_impact, stadium_coach
 from .core.memory import DEFAULT_DB, Memory
 from .core.roles import ROLES, RoleError
 from .core.stadium import STARTING_CASH, Situation, StadiumError
@@ -289,6 +289,71 @@ def log_stadium_round(
         except StadiumError as error:
             raise ToolError(str(error)) from error
     return f"Saved: {'won' if won else 'lost'} as {played.hero} into {', '.join(played.enemies)}."
+
+
+@server.tool(
+    annotations=ToolAnnotations(
+        destructive_hint=False, idempotent_hint=False, open_world_hint=False
+    )
+)
+def ask_stadium_quiz(
+    hero: Annotated[str, Field(description="Hero to practise. Empty uses their roster")] = "",
+    enemies: Annotated[Names, Field(description="Enemies to practise into, if they said")] = None,
+) -> dict[str, Any]:
+    """Get one Overwatch Stadium quiz question. Returns to questions the user missed.
+
+    Show the question and its numbered options, then stop and wait for the user's own answer.
+    Don't hint. Then call answer_stadium_quiz.
+    """
+    with _memory() as memory:
+        try:
+            seq, question = matchup_tutor.ask(memory, hero, enemies)
+        except StadiumError as error:
+            raise ToolError(str(error)) from error
+    options = {str(n): option for n, option in enumerate(question.options, 1)}
+    return {"question_id": seq, "question": question.text, "options": options}
+
+
+@server.tool(
+    annotations=ToolAnnotations(
+        destructive_hint=False, idempotent_hint=False, open_world_hint=False
+    )
+)
+def answer_stadium_quiz(
+    question_id: int,
+    choice: Annotated[int, Field(ge=0, le=3, description="The option, or 0 for don't know")],
+) -> str:
+    """Mark the user's quiz answer and explain it. Only pass an answer the user gave.
+
+    What a power or item does is fact. Which choice is best is the planner's judgement, so take
+    it seriously if the user argues, and offer to save that with dispute_stadium_quiz.
+    """
+    with _memory() as memory:
+        try:
+            return matchup_tutor.answer(memory, question_id, choice - 1)[1]
+        except StadiumError as error:
+            raise ToolError(str(error)) from error
+
+
+@server.tool(
+    annotations=ToolAnnotations(destructive_hint=False, idempotent_hint=True, open_world_hint=False)
+)
+def dispute_stadium_quiz(
+    question_id: int, reason: Annotated[str, Field(description="Why, in the user's words")]
+) -> str:
+    """Save that the user disagrees with a quiz answer. It then stops counting as a miss."""
+    with _memory() as memory:
+        try:
+            return matchup_tutor.dispute(memory, question_id, reason)
+        except StadiumError as error:
+            raise ToolError(str(error)) from error
+
+
+@server.tool(annotations=ToolAnnotations(read_only_hint=True, open_world_hint=False))
+def get_stadium_quiz_results() -> str:
+    """Quiz scores, what the user still gets wrong, and the answers they disagreed with."""
+    with _memory() as memory:
+        return matchup_tutor.results(memory)
 
 
 def main() -> None:

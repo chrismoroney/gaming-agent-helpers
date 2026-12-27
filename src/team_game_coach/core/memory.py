@@ -6,6 +6,7 @@ import json
 import sqlite3
 from dataclasses import asdict, dataclass
 from pathlib import Path
+from typing import Any
 
 from . import roles
 
@@ -48,6 +49,12 @@ CREATE TABLE IF NOT EXISTS stadium_rounds (
     won INTEGER NOT NULL,
     details TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS quiz (
+    seq INTEGER PRIMARY KEY AUTOINCREMENT,
+    question TEXT NOT NULL,
+    choice INTEGER,
+    disputed TEXT
+);
 """
 
 
@@ -67,6 +74,14 @@ class StadiumRound:
     won: bool
     problems: list[str]
     note: str = ""
+
+
+@dataclass(frozen=True)
+class QuizRow:
+    seq: int
+    question: dict[str, Any]
+    choice: int | None  # None until answered, -1 for "I don't know"
+    disputed: str | None  # why the player thinks the answer is wrong
 
 
 class Memory:
@@ -186,6 +201,33 @@ class Memory:
             StadiumRound(hero=hero, won=bool(row["won"]), **json.loads(row["details"]))
             for row in rows
         ]
+
+    def save_question(self, question: dict[str, Any]) -> int:
+        text = json.dumps(question, ensure_ascii=False)
+        with self._db:
+            cursor = self._db.execute("INSERT INTO quiz (question) VALUES (?)", (text,))
+        return cursor.lastrowid
+
+    def quiz_row(self, seq: int) -> QuizRow | None:
+        row = self._db.execute("SELECT * FROM quiz WHERE seq=?", (seq,)).fetchone()
+        return self._quiz_row(row) if row else None
+
+    def answer_question(self, seq: int, choice: int) -> None:
+        with self._db:
+            self._db.execute("UPDATE quiz SET choice=? WHERE seq=?", (choice, seq))
+
+    def dispute_question(self, seq: int, reason: str) -> None:
+        with self._db:
+            self._db.execute("UPDATE quiz SET disputed=? WHERE seq=?", (reason, seq))
+
+    def answered(self) -> list[QuizRow]:
+        """Every answered question, newest first."""
+        rows = self._db.execute("SELECT * FROM quiz WHERE choice IS NOT NULL ORDER BY seq DESC")
+        return [self._quiz_row(row) for row in rows]
+
+    @staticmethod
+    def _quiz_row(row: sqlite3.Row) -> QuizRow:
+        return QuizRow(row["seq"], json.loads(row["question"]), row["choice"], row["disputed"])
 
     def add_characters(self, game: str, names: list[str], role: str | None = None) -> None:
         """Save characters. With a role, also set it on any that are already saved."""

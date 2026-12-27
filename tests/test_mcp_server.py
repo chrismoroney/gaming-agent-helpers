@@ -124,3 +124,15 @@ def test_jungler_suggestions(db):
     assert call("set_league_style", ganks=9, skirmishes=0, engage=0, easy=0).is_error
     assert not call("set_league_style", ganks=3, skirmishes=2, engage=0, easy=0).is_error
     assert text(call("suggest_junglers")).count("\n## ") == 3
+
+
+def test_stadium_quiz(db):
+    asked = call("ask_stadium_quiz", hero="Ana", enemies=["Reaper"])
+    question = asked.structured_content
+    assert set(question) == {"question_id", "question", "options"}  # the answer isn't given away
+    number = question["question_id"]
+    assert not call("answer_stadium_quiz", question_id=number, choice=0).is_error
+    assert call("answer_stadium_quiz", question_id=number, choice=1).is_error
+    assert not call("dispute_stadium_quiz", question_id=number, reason="He's slow").is_error
+    assert "He's slow" in text(call("get_stadium_quiz_results"))
+    assert call("ask_stadium_quiz", hero="Hanzo").is_error
