@@ -59,6 +59,8 @@ def main(argv: list[str] | None = None) -> int:
             live.serve(args.db, args.port, open_browser=not args.no_browser)
         elif args.command == "stadium":
             _stadium(memory, args)
+        elif args.command == "record":
+            print(stadium_coach.results(memory, args.hero or ""))
         elif args.command == "quiz":
             _quiz(memory, args)
         elif args.command == "patch":
@@ -269,6 +271,9 @@ def _parser() -> argparse.ArgumentParser:
     stadium.add_argument("--killed-by", nargs="+", default=[], metavar="hero")
     stadium.add_argument("--log", choices=["win", "loss"], help="save how the round went instead")
     stadium.add_argument("--note", default="", help="a short note to save with --log")
+
+    record = commands.add_parser("record", help="show your saved Stadium results")
+    record.add_argument("hero", nargs="?", help="show matchups for this hero (default: list all)")
 
     quiz = commands.add_parser("quiz", help="practise Stadium matchups")
     quiz.add_argument("hero", nargs="?", help="who you play (default: your saved heroes)")
