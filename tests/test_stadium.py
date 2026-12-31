@@ -3,7 +3,7 @@ from dataclasses import replace
 
 import pytest
 
-from team_game_coach.agents.stadium_coach import advise, record
+from team_game_coach.agents.stadium_coach import advise, record, results
 from team_game_coach.cli import main
 from team_game_coach.core.memory import Memory
 from team_game_coach.core.stadium import (
@@ -182,3 +182,61 @@ def test_cli(tmp_path, capsys):
     assert "general plan" in capsys.readouterr().out
     assert main([*db, "stadium", "Ana", "--log", "win"]) == 1
     assert "Add --enemy" in capsys.readouterr().err
+
+
+def log(memory, hero, enemies, wins, losses, problems=()):
+    for won in [True] * wins + [False] * losses:
+        record(memory, Situation(hero, enemies, problems=list(problems)), won)
+
+
+def bullets(text):
+    return [line[2:] for line in text.splitlines() if line.startswith("- ")]
+
+
+def test_record_lists_each_hero(memory):
+    log(memory, "Ana", ["Reaper"], 1, 0)
+    log(memory, "Winston", ["Reaper", "Ana"], 1, 2)
+    assert bullets(results(memory)) == [
+        "Winston: 1 win, 2 losses, 3 rounds",
+        "Ana: 1 win, 0 losses, 1 round",
+    ]
+
+
+def test_record_ranks_matchups_and_marks_small_samples(memory):
+    log(memory, "Winston", ["Juno"], 4, 1)
+    log(memory, "Winston", ["Reaper"], 1, 4)
+    log(memory, "Winston", ["Brigitte"], 0, 4)
+    log(memory, "Winston", ["Ana"], 1, 0)
+    log(memory, "Sigma", ["Juno"], 0, 9)  # another hero's rounds stay out of it
+    text = results(memory, "winst")
+    assert "**6 wins, 9 losses, 15 rounds.**" in text
+    assert bullets(text) == [
+        "Reaper: 1 win, 4 losses, 5 rounds",
+        "Juno: 4 wins, 1 loss, 5 rounds",
+        "Brigitte: 0 wins, 4 losses, 4 rounds (too few to judge)",
+        "Ana: 1 win, 0 losses, 1 round (too few to judge)",
+    ]
+    assert "haven't reported any problems" in text
+
+
+def test_record_counts_problems_from_lost_rounds_only(memory):
+    log(memory, "Winston", ["Reaper"], 0, 1, ["stunned"])
+    log(memory, "Winston", ["Reaper"], 0, 2, ["dying_fast"])
+    log(memory, "Winston", ["Reaper"], 5, 0, ["worn_down"])
+    assert bullets(results(memory, "Winston"))[1:] == ["Dying fast: 2 rounds", "Stunned: 1 round"]
+
+
+def test_record_cli(tmp_path, capsys):
+    db = ["--db", str(tmp_path / "h.db")]
+    assert main([*db, "record"]) == 0
+    out = capsys.readouterr().out
+    assert "No Stadium rounds saved yet" in out and "--log win" in out
+    assert main([*db, "stadium", "Winston", "--enemy", "Brig", "--log", "loss"]) == 0
+    assert main([*db, "record", "monke"]) == 0
+    assert "Brigitte: 0 wins, 1 loss, 1 round (too few to judge)" in capsys.readouterr().out
+    assert main([*db, "record", "torbjorn"]) == 0
+    assert "No Stadium rounds saved on Torbjörn yet" in capsys.readouterr().out
+    assert main([*db, "record", "jq"]) == 0
+    assert 'tgc stadium "Junker Queen" --enemy' in capsys.readouterr().out
+    assert main([*db, "record", "Nobody"]) == 1
+    assert "No single Stadium hero" in capsys.readouterr().err

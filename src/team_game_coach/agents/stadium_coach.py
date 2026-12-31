@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections import Counter
 from dataclasses import replace
 
 from ..core.memory import Memory, StadiumRound
@@ -12,6 +13,7 @@ from ..core.stadium import (
     Plan,
     Situation,
     load,
+    match,
     note_on,
     plan,
     reasoning,
@@ -21,6 +23,11 @@ from ..core.stadium import (
 STATUS = "working"
 SUMMARY = "Plans Overwatch Stadium powers and items around both teams"
 SHARED = 2  # enemies in common that make an earlier round worth recalling
+ENOUGH = 5  # rounds against an enemy before the record says much
+HOW_TO_SAVE = (
+    "Say how each round went in tgc live, or save one with:\n"
+    "tgc stadium {hero} --enemy Reinhardt Ana --log win"
+)
 
 
 def think(memory: Memory, situation: Situation) -> tuple[Situation, Plan, list[StadiumRound]]:
@@ -151,3 +158,55 @@ def record(
         s.hero, s.enemies, s.allies, s.powers, s.items, won, s.problems, note.strip()
     )
     return played, memory.save_stadium_round(played, seq)
+
+
+def results(memory: Memory, hero: str = "") -> str:
+    """The player's saved results as Markdown: every hero, or one hero in detail."""
+    if hero:
+        return _hero_results(memory, match(hero, list(load()["opponents"]), "Stadium hero"))
+    records = memory.stadium_records()
+    if not records:
+        return f"No Stadium rounds saved yet. {HOW_TO_SAVE.format(hero='Winston')}"
+    lines = ["# Stadium record", ""]
+    lines += [f"- {name}: {_tally(wins, rounds)}" for name, (wins, rounds) in records.items()]
+    return "\n".join([*lines, "", "For matchups, add a hero: tgc record Winston"])
+
+
+def _hero_results(memory: Memory, hero: str) -> str:
+    rounds = memory.stadium_rounds(hero)
+    if not rounds:
+        typed = f'"{hero}"' if " " in hero else hero
+        return f"No Stadium rounds saved on {hero} yet. {HOW_TO_SAVE.format(hero=typed)}"
+    lines = [f"# {hero} in Stadium", "", f"**{_tally(sum(r.won for r in rounds), len(rounds))}.**"]
+
+    faced = Counter(enemy for r in rounds for enemy in r.enemies)
+    beaten = Counter(enemy for r in rounds if r.won for enemy in r.enemies)
+    # One lost round shouldn't outrank a matchup that keeps going badly, so small samples go last.
+    order = sorted(
+        faced, key=lambda e: (faced[e] < ENOUGH, beaten[e] / faced[e], beaten[e] - faced[e], e)
+    )
+    if order:
+        lines += ["", "## Matchups, worst first", ""]
+    for enemy in order:
+        few = " (too few to judge)" if faced[enemy] < ENOUGH else ""
+        lines.append(f"- {enemy}: {_tally(beaten[enemy], faced[enemy])}{few}")
+
+    problems = Counter(p for r in rounds if not r.won for p in r.problems)
+    if problems:
+        lines += ["", "## Problems in lost rounds, most common first", ""]
+        ranked = sorted(problems.items(), key=lambda p: (-p[1], p[0]))
+        lines += [f"- {name.replace('_', ' ').capitalize()}: {_rounds(n)}" for name, n in ranked]
+    elif not all(r.won for r in rounds):
+        lines += ["", "You haven't reported any problems in your lost rounds."]
+    return "\n".join(lines)
+
+
+def _tally(wins: int, rounds: int) -> str:
+    losses = rounds - wins
+    won = f"{wins} win{'' if wins == 1 else 's'}"
+    lost = f"{losses} loss{'' if losses == 1 else 'es'}"
+    return f"{won}, {lost}, {_rounds(rounds)}"
+
+
+def _rounds(count: int) -> str:
+    return f"{count} round{'' if count == 1 else 's'}"

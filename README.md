@@ -105,6 +105,17 @@ There are no fixed builds. Each enemy, enemy pairing, teammate and problem adds 
 needs, and the coach picks what covers them best for your cash. It's easier through Claude Code,
 where you can describe the match in your own words.
 
+## See your Stadium record
+
+```bash
+tgc record            # wins, losses and rounds played for each hero
+tgc record Winston    # Winston's record against each enemy, and what went wrong
+```
+
+This uses the rounds you saved with `tgc live`, `tgc stadium --log` or Claude Code. Matchups are
+listed worst first. Those with fewer than 5 rounds are marked too few to judge and listed last.
+Every enemy on the other team counts, so one round adds to several matchups.
+
 ## Ask Claude Code
 
 The repo includes an MCP server, so Claude Code can use your roster, patch notes and match history

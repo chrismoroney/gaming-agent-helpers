@@ -202,6 +202,14 @@ class Memory:
             for row in rows
         ]
 
+    def stadium_records(self) -> dict[str, tuple[int, int]]:
+        """Wins and rounds for each hero with saved rounds, most played first."""
+        rows = self._db.execute(
+            "SELECT hero, SUM(won) AS wins, COUNT(*) AS rounds FROM stadium_rounds"
+            " GROUP BY hero ORDER BY rounds DESC, hero"
+        )
+        return {row["hero"]: (row["wins"], row["rounds"]) for row in rows}
+
     def save_question(self, question: dict[str, Any]) -> int:
         text = json.dumps(question, ensure_ascii=False)
         with self._db:
