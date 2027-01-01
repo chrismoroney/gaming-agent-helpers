@@ -19,7 +19,7 @@ from .agents import (
 )
 from .core.champions import STYLE
 from .core.llm import ClaudeLLM
-from .core.memory import DEFAULT_DB, Memory
+from .core.memory import DEFAULT_DB, Memory, NoReviewError
 from .core.roles import ROLES, RoleError
 from .core.stadium import PROBLEMS, STARTING_CASH, Situation, StadiumError
 
@@ -48,7 +48,10 @@ def main(argv: list[str] | None = None) -> int:
     try:
         memory = Memory(args.db)
         if args.command == "history":
-            _print_history(memory)
+            if args.match_id is None:
+                _print_history(memory, args.limit)
+            else:
+                _print_reviews(memory, args.match_id)
         elif args.command == "roster":
             _roster(memory, args)
         elif args.command == "style":
@@ -73,6 +76,7 @@ def main(argv: list[str] | None = None) -> int:
     except (
         AdapterError,
         draft_coach.DraftError,
+        NoReviewError,
         RoleError,
         StadiumError,
         RuntimeError,
@@ -226,14 +230,23 @@ def _positive(value: str) -> int:
     return number
 
 
-def _print_history(memory: Memory) -> None:
-    rows = memory.history()
+def _print_history(memory: Memory, limit: int) -> None:
+    rows = memory.history(limit)
     if not rows:
         print("No matches reviewed yet.")
     for row in rows:
         result = {1: "win", 0: "loss", None: "?"}[row["won"]]
         found = ", ".join(f"{k}={v}" for k, v in json.loads(row["counts"]).items()) or "clean"
         print(f"{row['game']} {row['match_id']} {row['character']} {result}: {found}")
+
+
+def _print_reviews(memory: Memory, match_id: str) -> None:
+    rows = memory.reviews(match_id)
+    for number, row in enumerate(rows, 1):
+        if len(rows) > 1:  # one match, reviewed for several players
+            gap = "\n" if number > 1 else ""
+            print(f"{gap}--- Review {number} of {len(rows)}: {row['character']} ---\n")
+        print(row["report"])
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -316,7 +329,16 @@ def _parser() -> argparse.ArgumentParser:
     quiz.add_argument("--count", type=_positive, default=5, help="how many questions (default 5)")
     quiz.add_argument("--results", action="store_true", help="show how you're doing instead")
 
-    commands.add_parser("history", help="list reviewed matches")
+    history = commands.add_parser("history", help="list reviewed matches, or read one review")
+    history.add_argument(
+        "match_id",
+        nargs="?",
+        metavar="MATCH_ID",
+        help='show the saved review of this match, or "last" for the newest (default: list all)',
+    )
+    history.add_argument(
+        "--limit", type=_positive, default=20, help="how many to list (default 20)"
+    )
     commands.add_parser("agents", help="list the agents and their status")
     return parser
 

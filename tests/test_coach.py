@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 
 from team_game_coach.agents.post_match_coach import review
+from team_game_coach.cli import main
 from team_game_coach.core.analysis import analyze, rank
 from team_game_coach.core.memory import Goal, Memory
 from team_game_coach.core.models import Death, Match, Player, clock
@@ -81,6 +82,87 @@ def test_failed_llm_call_saves_nothing(memory):
     with pytest.raises(RuntimeError):
         review(match("a", solo(300)), memory, Broken())
     assert memory.history() == []
+
+
+@pytest.fixture
+def saved(tmp_path):
+    """A database where match "b" was reviewed for two players, and "c" is the newest."""
+    path = tmp_path / "h.db"
+    store = Memory(path)
+    for match_id, player, character in [
+        ("a", "7", "Haze"),
+        ("b", "7", "Haze"),
+        ("b", "8", "Abrams"),
+        ("c", "7", "Lash"),
+    ]:
+        save(store, match_id, player, character)
+    store.close()
+    return path
+
+
+def save(store, match_id, player, character):
+    store.save(
+        game="deadlock",
+        player_id=player,
+        match_id=match_id,
+        character=character,
+        won=True,
+        counts={},
+        report=f"# Match {match_id}\n\n{character}'s full review – done",
+        goal=None,
+    )
+
+
+def test_history_prints_one_saved_review(saved, capsys):
+    assert main(["--db", str(saved), "history", "a"]) == 0
+    assert capsys.readouterr().out == "# Match a\n\nHaze's full review – done\n"
+    assert main(["--db", str(saved), "history", "last"]) == 0
+    assert capsys.readouterr().out == "# Match c\n\nLash's full review – done\n"
+
+
+def test_history_shows_each_player_of_a_match(saved, capsys):
+    assert main(["--db", str(saved), "history", "b"]) == 0
+    out = capsys.readouterr().out
+    assert "Review 1 of 2: Abrams" in out and "Review 2 of 2: Haze" in out
+    assert "Abrams's full review" in out and "Haze's full review" in out
+    store = Memory(saved)
+    save(store, "c", "8", "Abrams")
+    store.close()
+    assert main(["--db", str(saved), "history", "last"]) == 0
+    out = capsys.readouterr().out
+    assert "Lash's full review" in out and "Abrams's full review" in out
+
+
+def test_history_without_such_a_match(saved, tmp_path, capsys):
+    assert main(["--db", str(saved), "history", "99"]) == 1
+    said = capsys.readouterr()
+    assert "There is no saved review of match 99." in said.err and not said.out
+    empty = ["--db", str(tmp_path / "empty.db"), "history"]
+    assert main([*empty, "last"]) == 1
+    assert "No matches reviewed yet." in capsys.readouterr().err
+    assert main(empty) == 0  # an empty list is not an error
+
+
+def test_history_limit(tmp_path, capsys):
+    path = tmp_path / "h.db"
+    store = Memory(path)
+    for number in range(25):
+        save(store, f"m{number}", "7", "Haze")
+    store.close()
+
+    def listed(*options):
+        assert main(["--db", str(path), "history", *options]) == 0
+        return capsys.readouterr().out.splitlines()
+
+    assert len(listed()) == 20
+    assert listed("--limit", "2") == [
+        "deadlock m24 Haze win: clean",
+        "deadlock m23 Haze win: clean",
+    ]
+    assert len(listed("--limit", "50")) == 25
+    with pytest.raises(SystemExit) as stopped:
+        listed("--limit", "0")
+    assert stopped.value.code != 0
 
 
 def test_clock():

@@ -18,7 +18,7 @@ from pydantic import Field
 
 from .adapters import AdapterError, patch_notes
 from .agents import draft_coach, matchup_tutor, patch_impact, stadium_coach
-from .core.memory import DEFAULT_DB, Memory
+from .core.memory import DEFAULT_DB, Memory, NoReviewError
 from .core.roles import ROLES, RoleError
 from .core.stadium import STARTING_CASH, Situation, StadiumError
 
@@ -131,14 +131,27 @@ def get_match_history(
     include_reports: Annotated[
         bool, Field(description="Add each full report, including the goal for the next match")
     ] = False,
+    match_id: Annotated[
+        str | None,
+        Field(
+            description="Return only this match, always with its full report. "
+            "'last' means the newest one. `limit` is ignored"
+        ),
+    ] = None,
 ) -> list[dict[str, Any]]:
     """List matches the user has reviewed with `tgc coach`, newest first.
+
+    To read one saved review, pass its `match_id`. A match reviewed for several
+    players gives one entry for each, told apart by `character`.
 
     `flags` counts possible mistakes found by simple rules. They are moments to
     rewatch, not proof of a mistake. An empty list means no matches were reviewed.
     """
     with _memory() as memory:
-        rows = memory.history(limit)
+        try:
+            rows = memory.history(limit) if match_id is None else memory.reviews(match_id)
+        except NoReviewError as error:
+            raise ToolError(str(error)) from error
     result = {1: "win", 0: "loss", None: "unknown"}
     matches = []
     for row in rows:
@@ -149,7 +162,7 @@ def get_match_history(
             "result": result[row["won"]],
             "flags": json.loads(row["counts"]),
         }
-        if include_reports:
+        if include_reports or match_id is not None:
             match["report"] = row["report"]
         matches.append(match)
     return matches

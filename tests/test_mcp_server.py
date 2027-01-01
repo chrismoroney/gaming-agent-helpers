@@ -106,6 +106,38 @@ def test_history(db):
     assert "Focus: stay close" in text(call("get_match_history", include_reports=True))
 
 
+def test_history_of_one_match(db):
+    memory = Memory(db)
+    for match_id, player, character in [
+        ("101", "7", "Haze"),
+        ("102", "76561190000000000", "Lash"),
+        ("102", "8", "Abrams"),
+    ]:
+        memory.save(
+            game="deadlock",
+            player_id=player,
+            match_id=match_id,
+            character=character,
+            won=None,
+            counts={},
+            report=f"{character} review",
+            goal=None,
+        )
+    memory.close()
+
+    def reports(**arguments):
+        result = call("get_match_history", **arguments)
+        assert not result.is_error and "76561190000000000" not in text(result)
+        return [(m["character"], m["report"]) for m in result.structured_content["result"]]
+
+    assert reports(match_id="101") == [("Haze", "Haze review")]
+    both = [("Abrams", "Abrams review"), ("Lash", "Lash review")]
+    assert reports(match_id="102") == both
+    assert reports(match_id="last", limit=1) == both  # the limit is only for the list
+    missing = call("get_match_history", match_id="999")
+    assert missing.is_error and "no saved review of match 999" in text(missing)
+
+
 def test_errors_reach_the_model(db, monkeypatch):
     def down(game, count):
         raise AdapterError("site down")

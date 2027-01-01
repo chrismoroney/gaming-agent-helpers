@@ -174,7 +174,7 @@ setx TGC_VENV_BIN Scripts
 | `answer_stadium_quiz` | Marks your answer and explains it |
 | `dispute_stadium_quiz` | Saves why you disagree with an answer |
 | `get_stadium_quiz_results` | Shows your scores and what to go over |
-| `get_match_history` | Lists reviewed matches, with full reports if asked |
+| `get_match_history` | Lists reviewed matches, or returns one saved review in full |
 
 What these tools return becomes part of your Claude conversation. Match history leaves out player
 names and Steam IDs.
@@ -185,9 +185,15 @@ Use an uncompressed Deadlock `.dem` replay, and your Steam ID or exact in-game n
 
 ```bash
 tgc coach path/to/match.dem --player "YourName"
-tgc history
+tgc history               # your 20 newest reviewed matches, each with its ID
+tgc history --limit 50
+tgc history 12345678      # read the saved review of that match again
+tgc history last          # the newest one
 tgc agents
 ```
+
+If you reviewed the same match for more than one player, `tgc history MATCH_ID` shows each review
+under its character.
 
 Review matches in the order you played them, because each one is checked against the goal set by the
 one before. History is stored in `~/.team-game-coach/history.db`. Set `TGC_DB` to move it.

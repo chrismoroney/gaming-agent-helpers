@@ -58,6 +58,10 @@ CREATE TABLE IF NOT EXISTS quiz (
 """
 
 
+class NoReviewError(LookupError):
+    """There is no saved review of the match that was asked for."""
+
+
 @dataclass(frozen=True)
 class Goal:
     code: str
@@ -156,6 +160,25 @@ class Memory:
             " FROM matches ORDER BY seq DESC LIMIT ?",
             (limit,),
         ).fetchall()
+
+    def reviews(self, match_id: str) -> list[sqlite3.Row]:
+        """Every review of one match, newest first. "last" means the newest reviewed match."""
+        columns = "SELECT game, match_id, character, won, counts, report FROM matches"
+        if match_id == "last":
+            rows = self._db.execute(
+                f"{columns} WHERE (game, match_id) ="
+                " (SELECT game, match_id FROM matches ORDER BY seq DESC LIMIT 1)"
+                " ORDER BY seq DESC"
+            ).fetchall()
+            if not rows:
+                raise NoReviewError("No matches reviewed yet.")
+            return rows
+        rows = self._db.execute(
+            f"{columns} WHERE match_id=? ORDER BY seq DESC", (match_id,)
+        ).fetchall()
+        if not rows:
+            raise NoReviewError(f"There is no saved review of match {match_id}.")
+        return rows
 
     def records(self, game: str) -> dict[str, tuple[int, int]]:
         """Wins and games per character, leaving out matches with no known result."""
