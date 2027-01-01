@@ -116,6 +116,19 @@ This uses the rounds you saved with `tgc live`, `tgc stadium --log` or Claude Co
 listed worst first. Those with fewer than 5 rounds are marked too few to judge and listed last.
 Every enemy on the other team counts, so one round adds to several matchups.
 
+## Fix a wrongly saved round
+
+```bash
+tgc rounds                # your 20 newest rounds, each with its number
+tgc rounds Winston --limit 50
+tgc rounds --flip 12      # change a win to a loss, or the reverse, and keep the rest
+tgc rounds --delete 12    # show the round, then ask before deleting it
+```
+
+Plans, quizzes and your record use the corrected rounds straight away. A round keeps its number when
+others are deleted. While a match is open in `tgc live`, say "Coach, undo" there instead: the page
+remembers its latest round and could save it again.
+
 ## Ask Claude Code
 
 The repo includes an MCP server, so Claude Code can use your roster, patch notes and match history

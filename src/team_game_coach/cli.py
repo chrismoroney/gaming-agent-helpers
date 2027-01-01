@@ -61,6 +61,8 @@ def main(argv: list[str] | None = None) -> int:
             _stadium(memory, args)
         elif args.command == "record":
             print(stadium_coach.results(memory, args.hero or ""))
+        elif args.command == "rounds":
+            _rounds(memory, args)
         elif args.command == "quiz":
             _quiz(memory, args)
         elif args.command == "patch":
@@ -131,6 +133,27 @@ def _stadium(memory: Memory, args: argparse.Namespace) -> None:
         print(stadium_coach.advise(memory, situation))
 
 
+def _rounds(memory: Memory, args: argparse.Namespace) -> None:
+    number = args.delete or args.flip
+    if number and args.hero:
+        raise StadiumError("Use --delete or --flip with just a round number, without a hero.")
+    if args.flip:
+        print(f"Changed to:\n{stadium_coach.flip(memory, number)}")
+    elif args.delete:
+        print(stadium_coach.saved_round(memory, number))
+        try:
+            reply = input("Delete this round? It can't be undone. [y/N] ").strip().lower()
+        except EOFError as error:
+            raise StadiumError("There was no answer, so nothing was deleted.") from error
+        if reply in {"y", "yes"}:
+            memory.delete_stadium_round(number)
+            print(f"Deleted round {number}.")
+        else:
+            print("Nothing was deleted.")
+    else:
+        print(stadium_coach.rounds(memory, args.hero or "", args.limit))
+
+
 def _quiz(memory: Memory, args: argparse.Namespace) -> None:
     if args.results:
         print(matchup_tutor.results(memory))
@@ -198,6 +221,8 @@ def _positive(value: str) -> int:
     number = int(value)
     if number < 1:
         raise argparse.ArgumentTypeError("must be 1 or more")
+    if number >= 2**63:  # more than SQLite can hold
+        raise argparse.ArgumentTypeError("is too large")
     return number
 
 
@@ -274,6 +299,13 @@ def _parser() -> argparse.ArgumentParser:
 
     record = commands.add_parser("record", help="show your saved Stadium results")
     record.add_argument("hero", nargs="?", help="show matchups for this hero (default: list all)")
+
+    rounds = commands.add_parser("rounds", help="list your saved Stadium rounds, or fix one")
+    rounds.add_argument("hero", nargs="?", help="only rounds on this hero (default: all)")
+    rounds.add_argument("--limit", type=_positive, default=20, help="how many (default 20)")
+    fix = rounds.add_mutually_exclusive_group()
+    fix.add_argument("--delete", type=_positive, metavar="NUMBER", help="delete a round")
+    fix.add_argument("--flip", type=_positive, metavar="NUMBER", help="swap its win or loss")
 
     quiz = commands.add_parser("quiz", help="practise Stadium matchups")
     quiz.add_argument("hero", nargs="?", help="who you play (default: your saved heroes)")
