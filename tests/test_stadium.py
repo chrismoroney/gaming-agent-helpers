@@ -226,6 +226,103 @@ def test_record_counts_problems_from_lost_rounds_only(memory):
     assert bullets(results(memory, "Winston"))[1:] == ["Dying fast: 2 rounds", "Stunned: 1 round"]
 
 
+def section(text, heading):
+    return text.split(f"## {heading}")[1].split("##")[0]
+
+
+def log_build(memory, wins, losses, powers=(), items=(), enemies=("Reaper",)):
+    for won in [True] * wins + [False] * losses:
+        played = Situation("Winston", list(enemies), powers=list(powers), items=list(items))
+        record(memory, played, won)
+
+
+def test_record_rates_powers_and_items_next_to_the_overall_rate(memory):
+    log_build(memory, 1, 4, ["Primal Slam"], ["Compensator"])
+    log_build(memory, 4, 1, ["Moon Landing"], ["Compensator", "Electrolytes"])
+    log_build(memory, 4, 0, ["Lunar Leap"])
+    log_build(memory, 0, 1, items=["Weapon Grease"])
+    log_build(memory, 1, 4)
+    log(memory, "Sigma", ["Reaper"], 0, 9)  # another hero's rounds stay out of it
+    text = results(memory, "Winston")
+    powers, items = section(text, "Powers"), section(text, "Items")
+    assert bullets(powers) == [
+        "Moon Landing: 80% won, 50% overall. 4 wins, 1 loss, 5 rounds",
+        "Primal Slam: 20% won, 50% overall. 1 win, 4 losses, 5 rounds",
+        "Lunar Leap: 100% won, 50% overall. 4 wins, 0 losses, 4 rounds (too few to judge)",
+    ]
+    assert bullets(items) == [
+        "Electrolytes: 80% won, 50% overall. 4 wins, 1 loss, 5 rounds",
+        "Compensator: 50% won, 50% overall. 5 wins, 5 losses, 10 rounds",
+        "Weapon Grease: 0% won, 50% overall. 0 wins, 1 loss, 1 round (too few to judge)",
+    ]
+    assert "6 rounds with no powers recorded" in powers
+    assert "9 rounds with no items recorded" in items
+    assert "not proof" in text and "already going well" in text
+
+
+def test_record_only_mentions_missing_builds_when_there_are_some(memory):
+    log_build(memory, 1, 0, ["Primal Slam"], ["Compensator"])
+    assert "Left out" not in results(memory, "Winston")
+
+
+def test_record_without_any_builds_says_so(memory):
+    log_build(memory, 2, 0)
+    text = results(memory, "Winston")
+    assert "2 rounds with no powers recorded" in text
+    assert "2 rounds with no items recorded" in text
+    assert "not proof" not in text  # there is nothing to warn about
+
+
+def test_record_enemy_limits_the_whole_report(memory):
+    log_build(memory, 3, 2, ["Primal Slam"], ["Compensator"], ["Reaper", "Ana"])
+    log_build(memory, 5, 0, ["Primal Slam"], ["Electrolytes"], ["Reaper", "Juno"])
+    log_build(memory, 1, 0, enemies=["Ana"])
+    lost = Situation("Winston", ["Juno"], problems=["stunned"])
+    record(memory, lost, won=False)
+    log(memory, "Sigma", ["Ana"], 1, 0)
+
+    text = results(memory, "Winston", ["reaper", "ana", "Reaper"])
+    assert "against Reaper and Ana on the same team: 5 of your 12 rounds on Winston." in text
+    assert "**3 wins, 2 losses, 5 rounds.**" in text
+    assert bullets(section(text, "Powers")) == [
+        "Primal Slam: 60% won, 60% overall. 3 wins, 2 losses, 5 rounds"
+    ]
+    assert not any(other in text for other in ("Juno", "Electrolytes", "Stunned", "Left out"))
+
+    one = results(memory, "Winston", ["Ana"])
+    assert "Only rounds against Ana: 6 of your 12 rounds on Winston." in one
+    assert "1 round with no powers recorded" in one
+    everyone = results(memory, enemies=["Ana"])
+    assert "Only rounds against Ana: 7 of your 13 rounds." in everyone
+    assert bullets(everyone) == [
+        "Winston: 4 wins, 2 losses, 6 rounds",
+        "Sigma: 1 win, 0 losses, 1 round",
+    ]
+    assert results(memory, "Winston", ["Mercy"]) == (
+        "Only rounds against Mercy: 0 of your 12 rounds on Winston."
+    )
+    assert "No Stadium rounds saved on Ana yet" in results(memory, "Ana", ["Mercy"])
+    with pytest.raises(StadiumError, match="No single Stadium hero"):
+        results(memory, "Winston", ["Nobody"])
+
+
+def test_win_rates_do_not_change_the_plan(memory):
+    before = advise(memory, BRIG_JUNO)
+    log_build(memory, 0, 9, names(plan(BRIG_JUNO).powers), names(plan(BRIG_JUNO).buy))
+    assert advise(memory, BRIG_JUNO) == before
+
+
+def test_record_enemy_cli(saved, capsys):
+    assert main([*saved, "record", "Winston", "--enemy", "Ana"]) == 0
+    out = capsys.readouterr().out
+    assert "1 of your 3 rounds on Winston" in out
+    assert "Repulsion Greaves: 100% won, 100% overall. 1 win" in out
+    assert main([*saved, "record", "Winston", "--enemy", "Reaper", "Ana"]) == 0
+    assert "0 of your 3 rounds" in capsys.readouterr().out
+    assert main([*saved, "record", "--enemy", "Nobody"]) == 1
+    assert "No single Stadium hero" in capsys.readouterr().err
+
+
 def test_record_cli(tmp_path, capsys):
     db = ["--db", str(tmp_path / "h.db")]
     assert main([*db, "record"]) == 0

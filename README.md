@@ -109,12 +109,26 @@ where you can describe the match in your own words.
 
 ```bash
 tgc record            # wins, losses and rounds played for each hero
-tgc record Winston    # Winston's record against each enemy, and what went wrong
+tgc record Winston    # Winston by enemy, problem, power and item
+tgc record Winston --enemy Reaper Ana    # only rounds with both on the other team
 ```
 
 This uses the rounds you saved with `tgc live`, `tgc stadium --log` or Claude Code. Matchups are
 listed worst first. Those with fewer than 5 rounds are marked too few to judge and listed last.
 Every enemy on the other team counts, so one round adds to several matchups.
+
+Each power and item you had is listed with its win rate next to your overall rate on that hero,
+highest first. The same 5-round minimum applies. Rounds saved without powers or items are left out
+of that section, and the report says how many. Add `--power` and `--item` when you use
+`tgc stadium --log` to have them counted.
+
+This shows what went together with winning. It is not proof of the cause, because items are bought
+more in rounds that are already going well. The coach doesn't use these win rates to pick powers or
+items.
+
+`--enemy` limits the whole report, including the overall rate, and says how many rounds are left. If
+you name several heroes, only rounds against all of them at once count. It also works without a
+hero: `tgc record --enemy Reaper`.
 
 ## Fix a wrongly saved round
 

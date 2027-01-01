@@ -60,7 +60,7 @@ def main(argv: list[str] | None = None) -> int:
         elif args.command == "stadium":
             _stadium(memory, args)
         elif args.command == "record":
-            print(stadium_coach.results(memory, args.hero or ""))
+            print(stadium_coach.results(memory, args.hero or "", args.enemy))
         elif args.command == "rounds":
             _rounds(memory, args)
         elif args.command == "quiz":
@@ -298,7 +298,10 @@ def _parser() -> argparse.ArgumentParser:
     stadium.add_argument("--note", default="", help="a short note to save with --log")
 
     record = commands.add_parser("record", help="show your saved Stadium results")
-    record.add_argument("hero", nargs="?", help="show matchups for this hero (default: list all)")
+    record.add_argument("hero", nargs="?", help="show this hero in detail (default: list all)")
+    record.add_argument(
+        "--enemy", nargs="+", default=[], metavar="hero", help="only rounds against all of these"
+    )
 
     rounds = commands.add_parser("rounds", help="list your saved Stadium rounds, or fix one")
     rounds.add_argument("hero", nargs="?", help="only rounds on this hero (default: all)")
