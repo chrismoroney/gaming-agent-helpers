@@ -3,7 +3,7 @@ from dataclasses import replace
 
 import pytest
 
-from team_game_coach.agents.stadium_coach import advise, record, results
+from team_game_coach.agents.stadium_coach import advise, record, results, rounds
 from team_game_coach.cli import main
 from team_game_coach.core.memory import Memory
 from team_game_coach.core.stadium import (
@@ -240,3 +240,123 @@ def test_record_cli(tmp_path, capsys):
     assert 'tgc stadium "Junker Queen" --enemy' in capsys.readouterr().out
     assert main([*db, "record", "Nobody"]) == 1
     assert "No single Stadium hero" in capsys.readouterr().err
+
+
+def test_rounds_are_listed_newest_first(memory):
+    assert "No Stadium rounds saved yet" in rounds(memory)
+    lost = Situation("Winston", ["Reaper", "Ana"], problems=["dying_fast", "stunned"])
+    record(memory, lost, won=False, note="slept\ntwice")
+    log(memory, "Sigma", ["Juno"], 1, 0)
+    log(memory, "Winston", ["Brigitte"], 1, 0)
+    first = "1. Winston, loss into Reaper, Ana. Problems: dying fast, stunned. Note: slept twice"
+    assert rounds(memory).splitlines() == [
+        "3. Winston, win into Brigitte",
+        "2. Sigma, win into Juno",
+        first,
+    ]
+    assert rounds(memory, "monke").splitlines() == ["3. Winston, win into Brigitte", first]
+    assert "No Stadium rounds saved on Ana yet" in rounds(memory, "Ana")
+    with pytest.raises(StadiumError, match="No single Stadium hero"):
+        rounds(memory, "Nobody")
+
+
+def test_rounds_say_when_some_are_left_out(memory):
+    log(memory, "Winston", ["Reaper"], 21, 0)
+    log(memory, "Sigma", ["Reaper"], 1, 0)
+    assert "Showing the newest 20 of 22." in rounds(memory)
+    assert "Showing the newest 2 of 21." in rounds(memory, "Winston", 2)
+    assert "Showing" not in rounds(memory, limit=22)
+
+
+@pytest.fixture
+def saved(tmp_path):
+    """Options for a temporary database with three rounds in it."""
+    path = tmp_path / "h.db"
+    memory = Memory(path)
+    log(memory, "Winston", ["Reaper"], 2, 0)
+    team = Situation(
+        "Winston",
+        ["Ana"],
+        ["Juno"],
+        items=["Repulsion Greaves"],
+        powers=[load()["heroes"]["Winston"]["powers"][0]["name"]],
+        problems=["stunned"],
+    )
+    record(memory, team, won=True, note="slept")
+    memory.close()
+    return ["--db", str(path)]
+
+
+def stored(db):
+    memory = Memory(db[1])
+    try:
+        return memory.recent_stadium_rounds()
+    finally:
+        memory.close()
+
+
+def test_flip_changes_only_the_result(saved, capsys):
+    before = stored(saved)
+    assert main([*saved, "rounds", "--flip", "3"]) == 0
+    assert "3. Winston, loss into Ana. Problems: stunned. Note: slept" in capsys.readouterr().out
+    assert stored(saved) == {**before, 3: replace(before[3], won=False)}
+    assert main([*saved, "record", "Winston"]) == 0
+    assert "Ana: 0 wins, 1 loss" in capsys.readouterr().out
+    assert main([*saved, "rounds", "--flip", "3"]) == 0
+    assert stored(saved) == before
+
+
+def test_delete_asks_first_and_numbers_stay(saved, monkeypatch, capsys):
+    before = stored(saved)
+
+    def reply(answer):
+        def ask(prompt):
+            assert "2. Winston, win into Reaper" in capsys.readouterr().out  # shown before asking
+            return answer
+
+        monkeypatch.setattr("builtins.input", ask)
+        return main([*saved, "rounds", "--delete", "2"])
+
+    for answer in ("", "n", "what"):
+        assert reply(answer) == 0
+        assert "Nothing was deleted" in capsys.readouterr().out
+        assert stored(saved) == before
+    assert reply(" Y ") == 0
+    assert "Deleted round 2." in capsys.readouterr().out
+    assert stored(saved) == {3: before[3], 1: before[1]}
+
+    memory = Memory(saved[1])
+    memory.delete_stadium_round(3)
+    log(memory, "Winston", ["Reaper"], 1, 0)
+    memory.close()
+    assert list(stored(saved)) == [4, 1]  # the newest number isn't used again either
+
+
+def test_delete_without_an_answer_keeps_the_round(saved, monkeypatch, capsys):
+    def closed(prompt):
+        raise EOFError
+
+    monkeypatch.setattr("builtins.input", closed)
+    assert main([*saved, "rounds", "--delete", "2"]) == 1
+    assert "nothing was deleted" in capsys.readouterr().err
+    assert len(stored(saved)) == 3
+
+
+@pytest.mark.parametrize("action", ["--delete", "--flip"])
+def test_fixing_a_round_needs_a_real_number(saved, action, monkeypatch, capsys):
+    monkeypatch.setattr("builtins.input", lambda prompt: pytest.fail("asked about no round"))
+    before = stored(saved)
+    assert main([*saved, "rounds", action, "99"]) == 1
+    assert "There is no saved round 99." in capsys.readouterr().err
+    assert main([*saved, "rounds", "Winston", action, "2"]) == 1
+    assert "without a hero" in capsys.readouterr().err
+    for number in ("0", str(2**63)):
+        with pytest.raises(SystemExit):
+            main([*saved, "rounds", action, number])
+    assert stored(saved) == before
+
+
+def test_rounds_cli(saved, capsys):
+    assert main([*saved, "rounds", "winst", "--limit", "1"]) == 0
+    out = capsys.readouterr().out
+    assert out.startswith("3. Winston") and "Showing the newest 1 of 3." in out

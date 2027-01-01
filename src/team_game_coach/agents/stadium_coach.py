@@ -12,6 +12,7 @@ from ..core.stadium import (
     Needs,
     Plan,
     Situation,
+    StadiumError,
     load,
     match,
     note_on,
@@ -166,7 +167,7 @@ def results(memory: Memory, hero: str = "") -> str:
         return _hero_results(memory, match(hero, list(load()["opponents"]), "Stadium hero"))
     records = memory.stadium_records()
     if not records:
-        return f"No Stadium rounds saved yet. {HOW_TO_SAVE.format(hero='Winston')}"
+        return _none_saved()
     lines = ["# Stadium record", ""]
     lines += [f"- {name}: {_tally(wins, rounds)}" for name, (wins, rounds) in records.items()]
     return "\n".join([*lines, "", "For matchups, add a hero: tgc record Winston"])
@@ -175,8 +176,7 @@ def results(memory: Memory, hero: str = "") -> str:
 def _hero_results(memory: Memory, hero: str) -> str:
     rounds = memory.stadium_rounds(hero)
     if not rounds:
-        typed = f'"{hero}"' if " " in hero else hero
-        return f"No Stadium rounds saved on {hero} yet. {HOW_TO_SAVE.format(hero=typed)}"
+        return _none_saved(hero)
     lines = [f"# {hero} in Stadium", "", f"**{_tally(sum(r.won for r in rounds), len(rounds))}.**"]
 
     faced = Counter(enemy for r in rounds for enemy in r.enemies)
@@ -199,6 +199,51 @@ def _hero_results(memory: Memory, hero: str) -> str:
     elif not all(r.won for r in rounds):
         lines += ["", "You haven't reported any problems in your lost rounds."]
     return "\n".join(lines)
+
+
+def rounds(memory: Memory, hero: str = "", limit: int = 20) -> str:
+    """The player's newest saved rounds, one per line, with the numbers used to correct them."""
+    if hero:
+        hero = match(hero, list(load()["opponents"]), "Stadium hero")
+    shown = memory.recent_stadium_rounds(hero, limit)
+    if not shown:
+        return _none_saved(hero)
+    lines = [_numbered(number, played) for number, played in shown.items()]
+    records = memory.stadium_records()
+    total = records[hero][1] if hero else sum(count for _, count in records.values())
+    if total > len(shown):
+        lines += ["", f"Showing the newest {len(shown)} of {total}. See more with --limit."]
+    return "\n".join(lines)
+
+
+def saved_round(memory: Memory, number: int) -> str:
+    """One saved round, as `rounds` lists it."""
+    played = memory.stadium_round(number)
+    if not played:
+        raise StadiumError(f"There is no saved round {number}. To see the numbers: tgc rounds")
+    return _numbered(number, played)
+
+
+def flip(memory: Memory, number: int) -> str:
+    """Correct a round saved with the wrong result, and return it as it is now."""
+    saved_round(memory, number)
+    memory.flip_stadium_round(number)
+    return saved_round(memory, number)
+
+
+def _numbered(number: int, r: StadiumRound) -> str:
+    text = f"{number}. {r.hero}, {'win' if r.won else 'loss'}"
+    if r.enemies:
+        text += f" into {', '.join(r.enemies)}"
+    if r.problems:
+        text += f". Problems: {', '.join(p.replace('_', ' ') for p in r.problems)}"
+    return text + (f". Note: {' '.join(r.note.split())}" if r.note else "")
+
+
+def _none_saved(hero: str = "") -> str:
+    typed = f'"{hero}"' if " " in hero else hero or "Winston"
+    on = f" on {hero}" if hero else ""
+    return f"No Stadium rounds saved{on} yet. {HOW_TO_SAVE.format(hero=typed)}"
 
 
 def _tally(wins: int, rounds: int) -> str:

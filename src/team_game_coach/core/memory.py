@@ -192,15 +192,33 @@ class Memory:
         with self._db:
             self._db.execute("DELETE FROM stadium_rounds WHERE seq=?", (seq,))
 
+    def flip_stadium_round(self, seq: int) -> None:
+        """Change a win to a loss or the reverse, and leave the rest of the round alone."""
+        with self._db:
+            self._db.execute("UPDATE stadium_rounds SET won = NOT won WHERE seq=?", (seq,))
+
+    def stadium_round(self, seq: int) -> StadiumRound | None:
+        row = self._db.execute("SELECT * FROM stadium_rounds WHERE seq=?", (seq,)).fetchone()
+        return self._stadium_round(row) if row else None
+
     def stadium_rounds(self, hero: str) -> list[StadiumRound]:
         """Every saved round on this hero, newest first."""
         rows = self._db.execute(
-            "SELECT won, details FROM stadium_rounds WHERE hero=? ORDER BY seq DESC", (hero,)
+            "SELECT * FROM stadium_rounds WHERE hero=? ORDER BY seq DESC", (hero,)
         )
-        return [
-            StadiumRound(hero=hero, won=bool(row["won"]), **json.loads(row["details"]))
-            for row in rows
-        ]
+        return [self._stadium_round(row) for row in rows]
+
+    def recent_stadium_rounds(self, hero: str = "", limit: int = 20) -> dict[int, StadiumRound]:
+        """The newest rounds by number, newest first, on one hero or on all of them."""
+        rows = self._db.execute(
+            "SELECT * FROM stadium_rounds WHERE ? IN ('', hero) ORDER BY seq DESC LIMIT ?",
+            (hero, limit),
+        )
+        return {row["seq"]: self._stadium_round(row) for row in rows}
+
+    @staticmethod
+    def _stadium_round(row: sqlite3.Row) -> StadiumRound:
+        return StadiumRound(hero=row["hero"], won=bool(row["won"]), **json.loads(row["details"]))
 
     def stadium_records(self) -> dict[str, tuple[int, int]]:
         """Wins and rounds for each hero with saved rounds, most played first."""
