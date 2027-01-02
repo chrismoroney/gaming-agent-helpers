@@ -53,6 +53,10 @@ RULES: dict[str, tuple[str, str, float]] = {
 }
 
 
+# Rules that every match has the data for. The others need details a replay may leave out.
+ALWAYS_MEASURED = frozenset({"death_before_objective", "repeat_death"})
+
+
 def analyze(match: Match, limits: Thresholds | None = None) -> list[Finding]:
     """Return findings with at least one occurrence, in RULES order."""
     limits = limits or Thresholds()
@@ -90,7 +94,7 @@ def analyze(match: Match, limits: Thresholds | None = None) -> list[Finding]:
 
 def measurable(match: Match) -> set[str]:
     """Rules this match has enough data to judge. A gap in the data is not a success."""
-    codes = {"death_before_objective", "repeat_death"}
+    codes = set(ALWAYS_MEASURED)
     if all(d.unspent is not None for d in match.deaths):
         codes.add("unspent_death")
     if all(d.allies_near is not None and d.enemies_near is not None for d in match.deaths):
