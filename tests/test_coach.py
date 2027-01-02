@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from team_game_coach.agents.post_match_coach import review
+from team_game_coach.agents.post_match_coach import progress, review
 from team_game_coach.cli import main
 from team_game_coach.core.analysis import analyze, rank
 from team_game_coach.core.memory import Goal, Memory
@@ -163,6 +163,121 @@ def test_history_limit(tmp_path, capsys):
     with pytest.raises(SystemExit) as stopped:
         listed("--limit", "0")
     assert stopped.value.code != 0
+
+
+def played(store, counts, won=None, player="7", goal=None):
+    """Save one match per entry in `counts`, oldest first."""
+    start = len(store.history(1000))
+    for number, found in enumerate(counts, start):
+        store.save(
+            game="deadlock",
+            player_id=player,
+            match_id=f"m{number}",
+            character="Haze",
+            won=won[number - start] if won else None,
+            counts=found,
+            report="",
+            goal=goal,
+        )
+
+
+def test_progress_compares_the_newest_five_with_the_five_before(memory):
+    ignored = [{"repeat_death": 50}]  # an eleventh match is too old to count
+    before = [{"repeat_death": 2, "death_before_objective": 1, "isolated_death": 3}] * 5
+    now = [{"repeat_death": 1, "death_before_objective": 2, "unspent_death": 1}] * 5
+    won = [True, True, False, None, False, False, True, True, True, True, None]
+    played(memory, ignored + before + now, won, goal=Goal("repeat_death", 1))
+    text = progress(memory, "deadlock")
+    assert "Deaths soon after the previous one: 2.0 → 1.0, better\n" in text
+    assert "Deaths shortly before losing an objective: 1.0 → 2.0, worse\n" in text
+    assert "**Wins:** 1 of 4 (1 unknown) before, 4 of 4 (1 unknown) now" in text
+    assert "**Current goal:** Deaths soon after the previous one – at most 1 per match." in text
+    # These two may be missing from a replay, so a change is never stated as certain.
+    assert "Deaths alone against several enemies: 3.0 → 0.0, maybe better †" in text
+    assert "unspent currency: 0.0 → 1.0, maybe worse †" in text
+    assert "may be missing data and not improvement" in text
+
+
+@pytest.mark.parametrize(
+    "before, now, expected",
+    [
+        (0, 0, "about the same"),
+        (2, 0, "about the same"),
+        (3, 0, "better"),
+        (0, 3, "worse"),
+        (12, 9, "better"),  # exactly a quarter
+        (13, 10, "about the same"),
+        (9, 12, "worse"),
+        (10, 13, "about the same"),
+    ],
+)
+def test_progress_rule_for_about_the_same(memory, before, now, expected):
+    spread = [{"repeat_death": before}, *[{}] * 4, {"repeat_death": now}, *[{}] * 4]
+    played(memory, spread)
+    line = f"{before / 5:.1f} → {now / 5:.1f}, {expected}\n"
+    assert f"Deaths soon after the previous one: {line}" in progress(memory, "deadlock")
+
+
+@pytest.mark.parametrize("count, more", [(1, 9), (4, 6), (9, 1)])
+def test_progress_with_too_few_matches(memory, count, more):
+    played(memory, [{"repeat_death": 2}] * count, [True] * count)
+    text = progress(memory, "deadlock")
+    assert f"Review {more} more to compare" in text
+    assert "Deaths soon after the previous one: 2.0\n" in text
+    assert f"**Wins:** {count} of {count}\n" in text
+    assert "**Current goal:** none set." in text
+    assert "may be missing data and not improvement" in text
+    assert "→" not in text and "better" not in text and "worse" not in text
+
+
+def test_progress_without_known_results(memory):
+    played(memory, [{}] * 10)
+    text = progress(memory, "deadlock")
+    assert "**Wins:** no known results before, no known results now" in text
+
+
+def test_progress_keeps_players_apart(tmp_path, capsys):
+    path = tmp_path / "h.db"
+    store = Memory(path)
+    played(store, [{"repeat_death": 1}] * 10, goal=Goal("repeat_death", 0))
+    command = ["--db", str(path), "progress"]
+    assert main(command) == 0  # one player needs no --player
+    assert "1.0 → 1.0, about the same" in capsys.readouterr().out
+
+    played(store, [{"repeat_death": 9}] * 2, player="8", goal=Goal("isolated_death", 4))
+    store.close()
+    assert main(command) == 1
+    said = capsys.readouterr()
+    assert "--player" in said.err and not said.out
+    assert "7 (10 matches: Haze)" in said.err and "8 (2 matches: Haze)" in said.err
+
+    assert main([*command, "--player", "7"]) == 0
+    out = capsys.readouterr().out
+    assert "1.0 → 1.0, about the same" in out and "at most 0 per match" in out
+    assert main([*command, "--player", "8"]) == 0
+    out = capsys.readouterr().out
+    assert "Review 8 more" in out and ": 9.0\n" in out and "at most 4 per match" in out
+
+    assert main([*command, "--player", "SecretName"]) == 1
+    assert "Names aren't saved" in capsys.readouterr().err
+
+
+def test_progress_ignores_other_games_and_needs_a_review(tmp_path, capsys):
+    path = tmp_path / "h.db"
+    store = Memory(path)
+    store.save(
+        game="other",
+        player_id="7",
+        match_id="x",
+        character="Haze",
+        won=True,
+        counts={},
+        report="",
+        goal=None,
+    )
+    store.close()
+    assert main(["--db", str(path), "progress"]) == 1
+    assert "No Deadlock matches reviewed yet." in capsys.readouterr().err
 
 
 def test_clock():

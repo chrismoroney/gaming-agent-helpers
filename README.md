@@ -195,6 +195,26 @@ tgc agents
 If you reviewed the same match for more than one player, `tgc history MATCH_ID` shows each review
 under its character.
 
+### See your progress
+
+```bash
+tgc progress                       # your newest 5 reviewed matches against the 5 before them
+tgc progress --player 7656119...   # needed if you reviewed matches for more than one player
+```
+
+For each kind of mistake, this shows the average per match in both groups and whether it is better,
+worse or about the same. "About the same" means the groups differ by fewer than 3 in total, or by
+less than a quarter of the higher one. It also shows your current goal, and your wins where the
+result is known. With fewer than 10 matches, it shows the averages so far and how many more you
+need.
+
+Some replays lack the data for deaths alone or deaths with unspent currency. The saved counts don't
+say when that happened, so those two are marked with `†` and only ever say "maybe".
+
+`--player` takes a Steam ID here, because names aren't saved. Leave it out to see the IDs you have.
+
+### Review in order
+
 Review matches in the order you played them, because each one is checked against the goal set by the
 one before. History is stored in `~/.team-game-coach/history.db`. Set `TGC_DB` to move it.
 

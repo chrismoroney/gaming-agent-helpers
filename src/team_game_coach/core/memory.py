@@ -122,6 +122,26 @@ class Memory:
         )
         return [json.loads(row["counts"]) for row in rows]
 
+    def reviewed_players(self, game: str) -> dict[str, tuple[int, str]]:
+        """Each reviewed player's match count and characters, most recently reviewed first."""
+        rows = self._db.execute(
+            "SELECT player_id, COUNT(*) AS matches, GROUP_CONCAT(DISTINCT character) AS played"
+            " FROM matches WHERE game=? GROUP BY player_id ORDER BY MAX(seq) DESC",
+            (game,),
+        )
+        return {
+            row["player_id"]: (row["matches"], ", ".join(sorted(row["played"].split(","))))
+            for row in rows
+        }
+
+    def recent_results(self, game: str, player_id: str, limit: int) -> list[bool | None]:
+        """Whether each of the newest matches was won, or None if unknown. Newest first."""
+        rows = self._db.execute(
+            "SELECT won FROM matches WHERE game=? AND player_id=? ORDER BY seq DESC LIMIT ?",
+            (game, player_id, limit),
+        )
+        return [None if row["won"] is None else bool(row["won"]) for row in rows]
+
     def goal(self, game: str, player_id: str) -> Goal | None:
         row = self._db.execute(
             "SELECT code, target FROM goals WHERE game=? AND player_id=?", (game, player_id)

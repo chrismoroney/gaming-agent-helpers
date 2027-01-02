@@ -52,6 +52,8 @@ def main(argv: list[str] | None = None) -> int:
                 _print_history(memory, args.limit)
             else:
                 _print_reviews(memory, args.match_id)
+        elif args.command == "progress":
+            print(post_match_coach.progress(memory, "deadlock", args.player))
         elif args.command == "roster":
             _roster(memory, args)
         elif args.command == "style":
@@ -77,6 +79,7 @@ def main(argv: list[str] | None = None) -> int:
         AdapterError,
         draft_coach.DraftError,
         NoReviewError,
+        post_match_coach.ProgressError,
         RoleError,
         StadiumError,
         RuntimeError,
@@ -339,6 +342,10 @@ def _parser() -> argparse.ArgumentParser:
     history.add_argument(
         "--limit", type=_positive, default=20, help="how many to list (default 20)"
     )
+    trend = commands.add_parser(
+        "progress", help="compare your newest 5 Deadlock reviews with the 5 before them"
+    )
+    trend.add_argument("--player", help="a Steam ID, if you reviewed more than one player")
     commands.add_parser("agents", help="list the agents and their status")
     return parser
 
